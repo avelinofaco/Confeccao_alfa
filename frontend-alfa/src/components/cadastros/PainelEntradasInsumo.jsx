@@ -120,10 +120,16 @@ export function PainelEntradasInsumo({ insumos, refreshKey, onAlterado }) {
   };
 
   return (
-    <section className="tabela-estoque-card" style={{ marginTop: '20px' }}>
-      <div className="tabela-header-bar" style={{ cursor: 'pointer' }} onClick={() => setAberta((v) => !v)}>
+    <section className="card-estoque-tabela" style={{ marginTop: '24px' }}>
+      <div
+        className="filtros-estoque-bar"
+        style={{ cursor: 'pointer', justifyContent: 'space-between', alignItems: 'center' }}
+        onClick={() => setAberta((v) => !v)}
+      >
         <div>
-          <h2>Histórico de Lançamentos / Notas ({entradas.length})</h2>
+          <h2 style={{ margin: 0, fontSize: '1.05rem', color: '#1e293b' }}>
+            Histórico de Lançamentos / Notas ({entradas.length})
+          </h2>
           <p style={{ margin: '4px 0 0', fontSize: '0.85rem', color: '#64748b' }}>
             Edite ou estorne notas lançadas com quantidade, valor ou data incorretos.
           </p>
@@ -135,23 +141,23 @@ export function PainelEntradasInsumo({ insumos, refreshKey, onAlterado }) {
 
       {aberta && (
         <div className="table-responsive">
-          <table className="tabela-estoque">
+          <table className="estoque-table">
             <thead>
               <tr>
-                <th>Data</th>
-                <th>Insumo</th>
-                <th>NF / Fornecedor</th>
-                <th style={{ textAlign: 'right' }}>Quantidade</th>
-                <th style={{ textAlign: 'right' }}>Valor Total</th>
-                <th style={{ textAlign: 'right' }}>Unitário</th>
-                <th>Ações</th>
+                <th scope="col">Data</th>
+                <th scope="col">Insumo</th>
+                <th scope="col">NF / Fornecedor</th>
+                <th scope="col" style={{ textAlign: 'right' }}>Quantidade</th>
+                <th scope="col" style={{ textAlign: 'right' }}>Valor Total</th>
+                <th scope="col" style={{ textAlign: 'right' }}>Unitário</th>
+                <th scope="col">Ações</th>
               </tr>
             </thead>
             <tbody>
               {carregando ? (
-                <tr><td colSpan="7" style={{ textAlign: 'center', padding: '20px' }}>Carregando lançamentos...</td></tr>
+                <tr><td colSpan="7" style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>Carregando lançamentos...</td></tr>
               ) : entradas.length === 0 ? (
-                <tr><td colSpan="7" style={{ textAlign: 'center', padding: '20px' }}>Nenhum lançamento registrado.</td></tr>
+                <tr><td colSpan="7" style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>Nenhum lançamento registrado.</td></tr>
               ) : (
                 entradas.map((ent) => {
                   const ins = mapaInsumos.get(ent.id_insumo);
@@ -162,7 +168,7 @@ export function PainelEntradasInsumo({ insumos, refreshKey, onAlterado }) {
                     <tr key={ent.id_entrada}>
                       <td>{dataParaTabela(ent.data_entrada)}</td>
                       <td>
-                        <strong>{ins?.codigo || `#${ent.id_insumo}`}</strong>
+                        <strong className="codigo-insumo-destaque">{ins?.codigo || `#${ent.id_insumo}`}</strong>
                         {ins ? <span style={{ display: 'block', fontSize: '0.78rem', color: '#64748b' }}>{ins.tipo_malha_ou_aviamento}</span> : null}
                       </td>
                       <td>
@@ -172,7 +178,7 @@ export function PainelEntradasInsumo({ insumos, refreshKey, onAlterado }) {
                       <td style={{ textAlign: 'right' }}>{formatarQuantidade(qtd, ins?.unidade_medida || '')}</td>
                       <td style={{ textAlign: 'right', fontWeight: 700 }}>{formatarMoeda(val)}</td>
                       <td style={{ textAlign: 'right' }}>{formatarMoeda(unit)}</td>
-                      <td>
+                      <td className="td-acoes">
                         <div style={{ display: 'flex', gap: '6px' }}>
                           <button type="button" className="btn-editar-insumo" onClick={() => abrirEdicao(ent)} title="Editar lançamento">
                             <Pencil size={13} /> Editar
