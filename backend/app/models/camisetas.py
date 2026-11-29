@@ -142,6 +142,11 @@ class CamisetaOrdemProducao(Base):
     
     peso_malha_enviado_kg = Column(Numeric(10, 3), nullable=False)
     pecas_planejadas = Column(Integer, nullable=True)
+    # Instantâneo do parâmetro usado para prever as peças desta OP. Sem ele, a previsão de
+    # uma OP antiga é irreproduzível: o consumo do modelo muda com o tempo e só o resultado
+    # ficava guardado. Nulo nas OPs abertas antes desta coluna — aí a faixa é inferida
+    # (app/services/camisetas/consumo.py).
+    consumo_teorico_kg_peca = Column(Numeric(10, 4), nullable=True)
     pecas_reais_cortadas = Column(Integer, nullable=True)
     rendimento_real_pecas_kg = Column(Numeric(10, 2), nullable=True) # peças_cortadas / peso_malha_enviado_kg
     
@@ -162,11 +167,23 @@ class CamisetaCosturaFaccao(Base):
 
     id_costura = Column(Integer, primary_key=True, index=True)
     id_op = Column(Integer, ForeignKey("camisetas_ordens_producao.id_op", ondelete="RESTRICT"), nullable=False)
+    # `nome_faccao` é o texto histórico; `id_faccao` é o cadastro. A coluna de texto fica
+    # para as remessas gravadas antes da entidade existir, e segue preenchida com o nome do
+    # cadastro no envio novo — assim a listagem antiga não perde o nome.
     nome_faccao = Column(String(150), nullable=False) # Nome da oficina ou facção terceirizada
-    
+    id_faccao = Column(Integer, ForeignKey("camisetas_faccoes.id_faccao", ondelete="RESTRICT"), nullable=True)
+
     quantidade_enviada = Column(Integer, nullable=False) # Painéis cortados enviados
     margem_seguranca_aviamentos_percentual = Column(Numeric(5, 2), default=3.00) # Ex: 3.00%
-    
+    # Preço combinado da costura. Sem ele não havia de onde gerar a despesa de facção, e as
+    # despesas operacionais ficavam em zero — o custo da mão de obra não entrava em conta.
+    valor_por_peca = Column(Numeric(12, 2), nullable=True)
+    # Instantâneo do custo dos aviamentos baixados neste envio, pelo custo médio do dia.
+    # Mesma razão do preço do kg na linha de enfesto: o custo médio muda a cada nota nova.
+    custo_aviamentos_total = Column(Numeric(12, 2), nullable=True)
+    # Despesa gerada no retorno. Guardada para não lançar duas vezes e para rastrear.
+    id_despesa = Column(Integer, ForeignKey("camisetas_despesas.id_despesa", ondelete="SET NULL"), nullable=True)
+
     quantidade_retornada = Column(Integer, nullable=True) # Camisetas costuradas que voltaram
     perdas_pecas = Column(Integer, nullable=True) # Calculado: enviada - retornada
     saldo_aprovado = Column(Integer, nullable=True) # Peças prontas e aprovadas
@@ -174,9 +191,13 @@ class CamisetaCosturaFaccao(Base):
     status = Column(String(50), default="Em Costura Externa") # 'Em Costura Externa', 'Retornado e Conferido', 'Finalizado'
     data_envio = Column(DateTime(timezone=True), default=get_utc_now)
     data_retorno = Column(DateTime(timezone=True), nullable=True)
+    # Prazo prometido pela oficina. Sem ele não havia como dizer se uma remessa atrasou —
+    # só quanto tempo ela levou.
+    data_prevista_retorno = Column(Date, nullable=True)
     observacoes = Column(Text, nullable=True)
 
     op = relationship("CamisetaOrdemProducao", back_populates="movimentacoes_costura")
+    faccao = relationship("CamisetaFaccao", back_populates="remessas")
     itens = relationship("CamisetaRemessaItem", back_populates="remessa", cascade="all, delete-orphan", order_by="CamisetaRemessaItem.id_item")
 
 

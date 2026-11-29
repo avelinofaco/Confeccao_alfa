@@ -8,6 +8,7 @@ from app.routers.camisetas import (
     costura,
     dashboard,
     estampas,
+    faccoes,
     financeiro,
     grades,
     insumos,
@@ -20,5 +21,5 @@ from app.routers.camisetas import (
 
 router = APIRouter(prefix="/camisetas", tags=["Segmento Camisetas"])
 
-for _modulo in (seed, dashboard, pedidos, produtos_prontos, clientes, cores, grades, estampas, insumos, modelos, ordens, financeiro, costura):
+for _modulo in (seed, dashboard, pedidos, produtos_prontos, clientes, cores, grades, estampas, insumos, modelos, ordens, financeiro, costura, faccoes):
     router.include_router(_modulo.router)

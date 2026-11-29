@@ -36,6 +36,7 @@ import {
   totalCalculadoDosItens,
 } from '../utils/pedidoItens';
 import './PedidoCamisetas.css';
+import { dataDeHoje } from '../utils/datas';
 
 const formularioVazio = (hoje, idModelo = '', idCor = '') => ({
   cliente: null,
@@ -46,7 +47,7 @@ const formularioVazio = (hoje, idModelo = '', idCor = '') => ({
 });
 
 function PedidoCamisetas() {
-  const hoje = new Date().toLocaleDateString('sv-SE'); // AAAA-MM-DD no fuso do navegador
+  const hoje = dataDeHoje();
 
   const [modelos, setModelos] = useState([]);
   const [pedidos, setPedidos] = useState([]);
@@ -296,7 +297,7 @@ function PedidoCamisetas() {
         <header className="page-header">
           <h1>
             <ShoppingCart size={28} color="#2563eb" aria-hidden="true" />
-            2. Cadastro e Entrega de Pedidos do Cliente
+            Pedidos de clientes
           </h1>
           <p>
             Registre os pedidos por modelo, cor e tamanho, acompanhe prazos e registre a entrega

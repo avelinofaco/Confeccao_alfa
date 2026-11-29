@@ -5,8 +5,10 @@ from typing import List
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
+from app.core.auth import usuario_atual
 from app.database import get_db
 from app.models.camisetas import CamisetaCosturaFaccao
+from app.models.usuarios import Usuario
 from app.schemas.camisetas import (
     CamisetaCosturaFaccaoEnviar,
     CamisetaCosturaFaccaoResponse,
@@ -29,16 +31,26 @@ def listar_remessas_costura(db: Session = Depends(get_db)):
 
 
 @router.post("/costura/enviar", response_model=CamisetaCosturaFaccaoResponse, status_code=status.HTTP_201_CREATED)
-def enviar_para_faccao(envio_in: CamisetaCosturaFaccaoEnviar, db: Session = Depends(get_db)):
+def enviar_para_faccao(
+    envio_in: CamisetaCosturaFaccaoEnviar,
+    db: Session = Depends(get_db),
+    usuario: Usuario = Depends(usuario_atual),
+):
     """Envia peças cortadas (por cor e tamanho) para a facção e baixa os aviamentos da ficha técnica."""
-    remessa, avisos = enviar_remessa(db, envio_in)
+    remessa, avisos = enviar_remessa(db, envio_in, login=usuario.login)
     return montar_resposta_remessa(remessa, avisos)
 
 
 @router.put("/costura/{id_costura}/retornar", response_model=CamisetaCosturaFaccaoResponse)
-def registrar_retorno_faccao(id_costura: int, retorno_in: CamisetaCosturaFaccaoRetornar, db: Session = Depends(get_db)):
+def registrar_retorno_faccao(
+    id_costura: int,
+    retorno_in: CamisetaCosturaFaccaoRetornar,
+    db: Session = Depends(get_db),
+    usuario: Usuario = Depends(usuario_atual),
+):
     """Registra o retorno por cor e tamanho, apura perdas e lança as peças no estoque de Produtos Prontos."""
-    return montar_resposta_remessa(registrar_retorno(db, id_costura, retorno_in))
+    remessa, avisos = registrar_retorno(db, id_costura, retorno_in, login=usuario.login)
+    return montar_resposta_remessa(remessa, avisos)
 
 
 @router.delete("/costura/{id_costura}", status_code=status.HTTP_204_NO_CONTENT)

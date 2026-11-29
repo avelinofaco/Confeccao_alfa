@@ -206,6 +206,18 @@
   white-space: nowrap;
 }
 
+/* Linha de apoio dentro de uma célula numérica: a origem do número, em peso menor.
+   O custo da malha e o consumo previsto pertencem ao número que está acima deles, e
+   abrir coluna nova numa tabela de onze colunas quebraria a leitura no celular. */
+.tabela-ops td.td-num .td-detalhe {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: #64748b;
+  white-space: nowrap;
+}
+
 .op-codigo {
   font-weight: 700;
   color: #0f172a;

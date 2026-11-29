@@ -14,12 +14,14 @@ from app.schemas.camisetas import (
     CamisetaOrdemProducaoResponse,
 )
 from app.schemas.camisetas_sku import OpCorEntrada, OpCorResponse, OpCorteResponse, TamanhoResponse
+from app.services.camisetas.bloqueios import OPERACAO_ABERTURA_OP, TIPO_BLOQUEIO, registrar_bloqueio
+from app.services.camisetas.consumo import custo_da_malha, intervalo_de_consumo_inferido
 from app.services.camisetas.cores import obter_cor
+from app.services.camisetas.insumos import CATEGORIA_ROLO_TECIDO
 from app.services.camisetas.costura import quantidades_enviadas_por_sku, total_enviado
 from app.services.camisetas.sku import obter_modelo, obter_ou_criar_variacao, tamanho_do_modelo, tamanhos_do_modelo
 from app.services.sequencias import proximo_codigo
 
-CATEGORIA_MALHA = "ROLO_TECIDO"
 STATUS_OP_ENFESTADA = "Enfestado na Mesa"
 STATUS_OP_CORTADA = "Cortado (Pronto para Costura)"
 STATUS_OP_AGUARDANDO = "Aguardando Corte"
@@ -53,7 +55,7 @@ def _linhas_do_corpo_antigo(db: Session, dados: CamisetaOrdemProducaoCreate) -> 
     return [OpCorEntrada(id_cor=rolo.id_cor, id_insumo_tecido=rolo.id_insumo, peso_kg=dados.peso_malha_enviado_kg)]
 
 
-def _validar_linhas(db: Session, linhas: list[OpCorEntrada]) -> list[tuple[OpCorEntrada, CamisetaInsumo]]:
+def _validar_linhas(db: Session, linhas: list[OpCorEntrada], login=None) -> list[tuple[OpCorEntrada, CamisetaInsumo]]:
     """Cor existente e sem repetição; rolo de malha com saldo para o peso somado de todas as linhas que o usam."""
     if not linhas:
         raise ErroNegocio(400, "Informe pelo menos uma cor no enfesto.")
@@ -66,16 +68,23 @@ def _validar_linhas(db: Session, linhas: list[OpCorEntrada]) -> list[tuple[OpCor
             raise ErroNegocio(400, f"A cor {cor.nome} aparece duas vezes no enfesto.")
         cores_vistas.add(linha.id_cor)
         rolo = db.get(CamisetaInsumo, linha.id_insumo_tecido)
-        if rolo is None or rolo.categoria != CATEGORIA_MALHA:
+        if rolo is None or rolo.categoria != CATEGORIA_ROLO_TECIDO:
             raise ErroNegocio(400, f"Escolha um rolo de malha para a cor {cor.nome}.")
         peso_por_rolo[rolo.id_insumo] = peso_por_rolo.get(rolo.id_insumo, ZERO) + linha.peso_kg
         saldo = rolo.saldo_atual or ZERO
         if saldo < peso_por_rolo[rolo.id_insumo]:
-            raise ErroNegocio(
-                400,
+            mensagem = (
                 f"Estoque insuficiente de malha: o rolo {rolo.codigo} tem {saldo:.3f} kg "
-                f"e o enfesto pede {peso_por_rolo[rolo.id_insumo]:.3f} kg.",
+                f"e o enfesto pede {peso_por_rolo[rolo.id_insumo]:.3f} kg."
             )
+            # Bloqueio rígido, e por isso registrado como BLOQUEIO: não há como seguir sem
+            # malha. Registrado aqui, antes de qualquer baixa — a validação roda inteira
+            # antes de a OP existir.
+            registrar_bloqueio(
+                db, operacao=OPERACAO_ABERTURA_OP, tipo=TIPO_BLOQUEIO, descricao=mensagem, login=login,
+                codigo_insumo=rolo.codigo, necessario=peso_por_rolo[rolo.id_insumo], disponivel=saldo,
+            )
+            raise ErroNegocio(400, mensagem)
         validadas.append((linha, rolo))
     return validadas
 
@@ -91,12 +100,12 @@ def _obter_pedido_para_op(db: Session, id_pedido: Optional[int]) -> Optional[Cam
     return pedido
 
 
-def abrir_op(db: Session, dados: CamisetaOrdemProducaoCreate) -> CamisetaOrdemProducao:
+def abrir_op(db: Session, dados: CamisetaOrdemProducaoCreate, login=None) -> CamisetaOrdemProducao:
     modelo = obter_modelo(db, dados.id_modelo)
     tamanhos_do_modelo(modelo)  # sem grade não há como cortar por tamanho
     pedido = _obter_pedido_para_op(db, dados.id_pedido)
     linhas = dados.cores if dados.cores is not None else _linhas_do_corpo_antigo(db, dados)
-    validadas = _validar_linhas(db, linhas)
+    validadas = _validar_linhas(db, linhas, login)
     peso_total = sum((linha.peso_kg for linha, _ in validadas), ZERO)
     consumo = modelo.consumo_tecido_kg or ZERO
     op = CamisetaOrdemProducao(
@@ -106,11 +115,17 @@ def abrir_op(db: Session, dados: CamisetaOrdemProducaoCreate) -> CamisetaOrdemPr
         id_insumo_tecido=validadas[0][1].id_insumo,
         peso_malha_enviado_kg=peso_total,
         pecas_planejadas=int(peso_total / consumo) if consumo > ZERO else 0,
+        # Instantâneo: o parâmetro vigente agora. O modelo pode ser editado amanhã, e esta
+        # previsão tem de continuar explicável pelo número que a produziu.
+        consumo_teorico_kg_peca=consumo if consumo > ZERO else None,
         status_op=STATUS_OP_ENFESTADA,
     )
     if pedido is not None and pedido.status_pedido == "Aguardando Produção":
         pedido.status_pedido = "Em Produção"
-    op.cores = [CamisetaOpCor(id_cor=linha.id_cor, id_insumo_tecido=rolo.id_insumo, peso_kg=linha.peso_kg)
+    # O preço do kg é gravado por linha, junto do peso: cada rolo tem o seu custo médio, e
+    # é o do dia do enfesto que forma o custo desta OP.
+    op.cores = [CamisetaOpCor(id_cor=linha.id_cor, id_insumo_tecido=rolo.id_insumo, peso_kg=linha.peso_kg,
+                              preco_kg_no_momento=rolo.preco_custo_medio)
                 for linha, rolo in validadas]
     for linha, rolo in validadas:
         rolo.saldo_atual = (rolo.saldo_atual or ZERO) - linha.peso_kg
@@ -190,6 +205,7 @@ def _resposta_das_cores(op: CamisetaOrdemProducao) -> list[OpCorResponse]:
             nome_tecido=c.tecido.tipo_malha_ou_aviamento if c.tecido else None,
             peso_kg=c.peso_kg, pecas_cortadas=cortado_por_cor.get(c.id_cor, 0),
             rendimento=rendimento(cortado_por_cor.get(c.id_cor, 0), c.peso_kg),
+            preco_kg_no_momento=c.preco_kg_no_momento,
         )
         for c in op.cores
     ]
@@ -212,6 +228,12 @@ def montar_resposta_op(op: CamisetaOrdemProducao) -> CamisetaOrdemProducaoRespon
     enviado = total_enviado(op)
     grade = op.modelo.grade if op.modelo else None
     tamanhos = sorted(grade.tamanhos, key=lambda t: t.ordem) if grade else []
+    # Sem instantâneo, a previsão só pode ser reconstruída como faixa — e é como faixa que
+    # ela vai para a tela, em vez de passar por parâmetro registrado.
+    intervalo = (
+        None if op.consumo_teorico_kg_peca is not None
+        else intervalo_de_consumo_inferido(op.peso_malha_enviado_kg, op.pecas_planejadas)
+    )
     return CamisetaOrdemProducaoResponse(
         id_op=op.id_op,
         codigo_op=op.codigo_op,
@@ -224,6 +246,10 @@ def montar_resposta_op(op: CamisetaOrdemProducao) -> CamisetaOrdemProducaoRespon
         nome_tecido=_nome_tecido(op),
         peso_malha_enviado_kg=op.peso_malha_enviado_kg,
         pecas_planejadas=op.pecas_planejadas,
+        consumo_teorico_kg_peca=op.consumo_teorico_kg_peca,
+        consumo_inferido_minimo=intervalo[0] if intervalo else None,
+        consumo_inferido_maximo=intervalo[1] if intervalo else None,
+        custo_malha_total=custo_da_malha(op),
         pecas_reais_cortadas=op.pecas_reais_cortadas,
         rendimento_real_pecas_kg=op.rendimento_real_pecas_kg,
         status_op=status_exibicao(op),

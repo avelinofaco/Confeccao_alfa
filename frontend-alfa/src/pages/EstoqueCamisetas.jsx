@@ -21,14 +21,45 @@ import { useConfirm } from '../components/feedback/useConfirm';
 import { ModalEditarInsumo } from '../components/cadastros/ModalEditarInsumo';
 import { PainelSugestaoCompra } from '../components/estoque/PainelSugestaoCompra';
 import { formatarMoeda, formatarPesoCurto, formatarQuantidade, siglaUnidade } from '../utils/numeros';
+import { estadoDoInsumo } from '../utils/estoque';
+import { dataDeHoje } from '../utils/datas';
 import '../components/cadastros/cadastros.css';
 import Sidebar from '../components/Sidebar';
 import './EstoqueCamisetas.css';
 
-// Data de hoje no fuso local, no formato AAAA-MM-DD que o input type="date" espera.
-const dataDeHoje = () => new Date().toLocaleDateString('sv-SE');
-
 // Mapeamento completo de Categorias com prefixos para Código Único e parâmetros de IHC
+/**
+ * Etiqueta de cada estado de estoque. O estado "esgotado" entrou aqui: saldo 0,000 vinha
+ * como "Estoque Crítico", o mesmo rótulo de quem ainda tem material — e quem está com zero
+ * não está *antes* da ruptura, está nela.
+ */
+const BADGES_DE_ESTOQUE = {
+  negativo: {
+    classe: 'negativo',
+    texto: 'Negativo — conferir inventário',
+    titulo: 'O saldo registrado ficou abaixo de zero: confira o estoque físico e lance a nota fiscal que faltou',
+    Icone: AlertTriangle,
+  },
+  esgotado: {
+    classe: 'esgotado',
+    texto: 'Esgotado',
+    titulo: 'Saldo zerado: o insumo está em ruptura. Comprar antes de abrir ordem que o use',
+    Icone: AlertTriangle,
+  },
+  critico: {
+    classe: 'critico',
+    texto: 'Abaixo do mínimo',
+    titulo: 'Saldo entre zero e o estoque mínimo: é o aviso antes da ruptura, ainda há material',
+    Icone: AlertTriangle,
+  },
+  normal: {
+    classe: 'normal',
+    texto: 'Normal',
+    titulo: 'Nível de estoque seguro',
+    Icone: CheckCircle,
+  },
+};
+
 const MAPA_CATEGORIAS = {
   ROLO_TECIDO: {
     label: 'Rolo de Tecido (Malha)',
@@ -372,7 +403,7 @@ function EstoqueCamisetas() {
           <div className="estoque-header-title">
             <h1>
               <Package size={28} color="#2563eb" aria-hidden="true" />
-              5. Gestão de Estoque de Insumos
+              Estoque de insumos
             </h1>
             <p>
               Controle físico de rolos de tecido (malhas em kg) e aviamentos (linhas, etiquetas e tags) 
@@ -500,10 +531,7 @@ function EstoqueCamisetas() {
                   </tr>
                 ) : (
                   itensExibidos.map((item) => {
-                    const saldoNum = parseFloat(item.saldo_atual || 0);
-                    const minNum = parseFloat(item.estoque_minimo || 0);
-                    const isCritico = saldoNum <= minNum;
-                    const isNegativo = saldoNum < 0;
+                    const badge = BADGES_DE_ESTOQUE[estadoDoInsumo(item.saldo_atual, item.estoque_minimo)];
                     return (
                       <tr key={item.id_insumo}>
                         <td><strong className="codigo-insumo-destaque">{item.codigo}</strong></td>
@@ -521,22 +549,10 @@ function EstoqueCamisetas() {
                           <strong>{formatarMoeda(item.preco_custo_medio)}</strong>
                         </td>
                         <td>
-                          {isNegativo ? (
-                            <span className="status-estoque-badge negativo" title="O saldo registrado ficou abaixo de zero: confira o estoque físico e lance a nota fiscal que faltou">
-                              <AlertTriangle size={12} />
-                              Negativo — conferir inventário
-                            </span>
-                          ) : isCritico ? (
-                            <span className="status-estoque-badge critico" title="Saldo abaixo ou igual ao estoque mínimo">
-                              <AlertTriangle size={12} />
-                              Estoque Crítico
-                            </span>
-                          ) : (
-                            <span className="status-estoque-badge normal" title="Nível de estoque seguro">
-                              <CheckCircle size={12} />
-                              Normal
-                            </span>
-                          )}
+                          <span className={`status-estoque-badge ${badge.classe}`} title={badge.titulo}>
+                            <badge.Icone size={12} />
+                            {badge.texto}
+                          </span>
                         </td>
                         <td>
                           <button

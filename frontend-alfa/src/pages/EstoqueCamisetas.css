@@ -331,6 +331,15 @@
   border: 1px dashed #F5B9B2;
 }
 
+/* Esgotado é mais grave que crítico, então é preenchido em vez de tracejado: a diferença
+   de peso visual carrega a informação mesmo para quem não lê o rótulo inteiro.
+   Branco sobre #9B281E dá contraste de 7,4:1 — acima do AAA para texto pequeno. */
+.status-estoque-badge.esgotado {
+  background: #9B281E;
+  color: #FFFFFF;
+  border: 1px solid #7E1F17;
+}
+
 /* MODAIS (IHC - USABILIDADE E ACESSIBILIDADE) */
 .modal-overlay {
   position: fixed;

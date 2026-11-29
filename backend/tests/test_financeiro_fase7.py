@@ -178,3 +178,29 @@ def test_pagamento_de_pedido_e_dre_mensal_completo(client, db):
     assert Decimal(outubro["receita_recebida"]) == Decimal("3000.00")
     assert Decimal(outubro["receita_a_receber"]) == Decimal("2000.00")
     assert Decimal(outubro["despesas_pendentes"]) == Decimal("400.00")
+
+
+def test_lista_de_pedidos_mostra_o_pagamento_gravado(client, db):
+    """A tela de Pedidos dizia "Pendente" em pedido já pago.
+
+    Caso real, achado na base de produção em 29/11/2026: a DRE de novembro reportava
+    R$ 15.728,00 recebidos e três pedidos com `status_pagamento` "Pago", enquanto
+    `GET /camisetas/pedidos/` devolvia "Pendente" nos cinco. O gestor via duas telas
+    discordando sobre quem já pagou.
+
+    Causa: `CamisetaPedidoResponse` declara `status_pagamento` com o padrão "Pendente" e
+    `montar_resposta` nunca passava o campo, então o Pydantic preenchia o padrão.
+    """
+    modelo = criar_modelo(db)
+    pedido = criar_pedido(db, modelo, codigo="PED-PAGO-1", valor="1000.00")
+
+    resposta = client.put(
+        f"/camisetas/financeiro/pedidos/{pedido.id_pedido}/pagamento",
+        json={"status_pagamento": "Pago", "data_pagamento": "2026-11-27"},
+    )
+    assert resposta.status_code == 200, resposta.text
+
+    [na_lista] = [p for p in client.get("/camisetas/pedidos/").json() if p["codigo_pedido"] == "PED-PAGO-1"]
+
+    assert na_lista["status_pagamento"] == "Pago"
+    assert na_lista["data_pagamento"] == "2026-11-27"

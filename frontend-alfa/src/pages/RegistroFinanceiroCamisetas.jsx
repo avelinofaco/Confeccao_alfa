@@ -1,10 +1,16 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { CheckCircle, DollarSign, FileSpreadsheet, PlusCircle, Printer, Trash2, Menu, X, Scissors } from 'lucide-react';
+import { AlertTriangle, CheckCircle, DollarSign, FileSpreadsheet, PlusCircle, Printer, Trash2, Menu, X, Scissors } from 'lucide-react';
 import api from '../services/api';
 import Sidebar from '../components/Sidebar';
 import { useToast } from '../components/feedback/useToast';
 import { mensagemDeErro } from '../components/feedback/mensagemErro';
 import { formatarMoeda, formatarPercentual } from '../utils/numeros';
+import {
+  avisoDoCmv,
+  classeDoResultadoDeCompetencia,
+  explicarDiferenca,
+  textoDoResultadoDeCompetencia,
+} from '../utils/financeiro';
 import './RegistroFinanceiroCamisetas.css';
 
 const NOMES_MESES = [
@@ -298,7 +304,7 @@ function RegistroFinanceiroCamisetas() {
         <header className="financeiro-header">
           <h1>
             <DollarSign size={28} color="#204B72" aria-hidden="true" />
-            9. Financeiro Real (DRE Mensal, Despesas e Contas a Pagar/Receber)
+            Financeiro (apuração mensal, despesas e contas)
           </h1>
           <p>
             Faturamento e compras de matéria-prima vêm automaticamente das entregas e notas fiscais.
@@ -339,35 +345,68 @@ function RegistroFinanceiroCamisetas() {
             </div>
           </div>
 
+          {/* Dois regimes, lado a lado e com nomes próprios. Antes havia um resultado só,
+              montado de peças dos dois: receita pela entrega menos as compras do mês. */}
           {dreMes && (
-            <div className="dre-resumo-grid" role="region" aria-label="Demonstrativo de resultado do mês">
-              <div className="dre-item">
-                <span>(+) Receita de Entregas</span>
-                <strong className="dre-valor-azul">{formatarMoeda(dreMes.faturamento_entregas)}</strong>
+            <section className="dre-regimes" aria-label="Resultado do mês em dois regimes">
+              <section className="dre-regime">
+                <h3>Caixa — o que entrou e saiu</h3>
+                <dl>
+                  <div>
+                    <dt>(+) Recebido de clientes</dt>
+                    <dd className="dre-valor-azul">{formatarMoeda(dreMes.caixa_entradas)}</dd>
+                  </div>
+                  <div>
+                    <dt>(−) Compras e despesas pagas</dt>
+                    <dd className="dre-valor-vermelho">{formatarMoeda(dreMes.caixa_saidas)}</dd>
+                  </div>
+                  <div className="dre-regime-total">
+                    <dt>(=) Resultado de caixa</dt>
+                    <dd className={Number(dreMes.caixa_resultado) >= 0 ? 'dre-valor-verde' : 'dre-valor-vermelho'}>
+                      {formatarMoeda(dreMes.caixa_resultado)}
+                    </dd>
+                  </div>
+                </dl>
+                <small>Compras do mês: {formatarMoeda(dreMes.gasto_materiais)} — desembolso, não custo do período.</small>
+              </section>
+
+              <section className="dre-regime">
+                <h3>Competência — o que foi ganho e consumido</h3>
+                <dl>
+                  <div>
+                    <dt>(+) Entregas do mês</dt>
+                    <dd className="dre-valor-azul">{formatarMoeda(dreMes.competencia_receita)}</dd>
+                  </div>
+                  <div>
+                    <dt>(−) CMV do consumo efetivo</dt>
+                    <dd className="dre-valor-vermelho">{formatarMoeda(dreMes.competencia_cmv)}</dd>
+                  </div>
+                  <div>
+                    <dt>(−) Despesas operacionais</dt>
+                    <dd className="dre-valor-vermelho">{formatarMoeda(dreMes.competencia_despesas)}</dd>
+                  </div>
+                  <div className="dre-regime-total">
+                    <dt>(=) Resultado de competência</dt>
+                    {/* Com CMV incompleto o total é recusado: custo faltando produz um
+                        número alto que parece lucro, e total é o que se cita. */}
+                    <dd className={classeDoResultadoDeCompetencia(dreMes)}>
+                      {textoDoResultadoDeCompetencia(dreMes)}
+                    </dd>
+                  </div>
+                </dl>
                 <small>
-                  Recebido: {formatarMoeda(dreMes.receita_recebida)} · A receber: {formatarMoeda(dreMes.receita_a_receber)}
+                  CMV: malha {formatarMoeda(dreMes.cmv_malha)} · aviamentos {formatarMoeda(dreMes.cmv_aviamentos)} ·
+                  facção {formatarMoeda(dreMes.cmv_faccao)}
                 </small>
-              </div>
-              <div className="dre-item">
-                <span>(−) Compras Matéria-Prima</span>
-                <strong className="dre-valor-vermelho">{formatarMoeda(dreMes.gasto_materiais)}</strong>
-                <small>Margem bruta: {formatarMoeda(dreMes.margem_bruta)}</small>
-              </div>
-              <div className="dre-item">
-                <span>(−) Despesas Operacionais</span>
-                <strong className="dre-valor-vermelho">{formatarMoeda(dreMes.total_despesas_operacionais)}</strong>
-                <small>
-                  Pagas: {formatarMoeda(dreMes.despesas_pagas)} · Pendentes: {formatarMoeda(dreMes.despesas_pendentes)}
-                </small>
-              </div>
-              <div className="dre-item dre-item-destaque">
-                <span>(=) Resultado Líquido</span>
-                <strong className={Number(dreMes.lucro_liquido) >= 0 ? 'dre-valor-verde' : 'dre-valor-vermelho'}>
-                  {formatarMoeda(dreMes.lucro_liquido)}
-                </strong>
-                <small>Margem líquida: {formatarPercentual(dreMes.margem_liquida_percentual)}</small>
-              </div>
-            </div>
+              </section>
+
+              <p className="dre-regimes-nota">{explicarDiferenca(dreMes)}</p>
+              {avisoDoCmv(dreMes) && (
+                <output className="dre-regimes-aviso">
+                  <AlertTriangle size={16} aria-hidden="true" /> {avisoDoCmv(dreMes)}
+                </output>
+              )}
+            </section>
           )}
 
           {/* LANÇAMENTO DE DESPESA CATEGORIZADA */}

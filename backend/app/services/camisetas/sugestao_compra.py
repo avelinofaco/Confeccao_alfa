@@ -27,13 +27,13 @@ from app.models.camisetas import (
     CamisetaPedido,
 )
 from app.models.camisetas_cadastros import CamisetaCor
-from app.services.camisetas.estoque import TIPO_TECIDO_PRINCIPAL, calcular_necessidades
+from app.services.camisetas.estoque import calcular_necessidades
+from app.services.camisetas.insumos import CATEGORIA_ROLO_TECIDO
 
 DUAS_CASAS = Decimal("0.01")
 TRES_CASAS = Decimal("0.001")
 ZERO = Decimal("0")
 CEM = Decimal("100")
-CATEGORIA_TECIDO = "ROLO_TECIDO"
 STATUS_A_PRODUZIR = ("Aguardando Produção", "Em Produção")
 ORIGEM_CUSTO_MEDIO = "custo médio"
 ORIGEM_FICHA = "estimado na ficha"
@@ -173,7 +173,7 @@ def _rolo_da_cor(db: Session, id_cor: int) -> Optional[CamisetaInsumo]:
     """O rolo de malha daquela cor; havendo mais de um, o de maior saldo."""
     return (
         db.query(CamisetaInsumo)
-        .filter(CamisetaInsumo.categoria == CATEGORIA_TECIDO, CamisetaInsumo.id_cor == id_cor)
+        .filter(CamisetaInsumo.categoria == CATEGORIA_ROLO_TECIDO, CamisetaInsumo.id_cor == id_cor)
         .order_by(CamisetaInsumo.saldo_atual.desc())
         .first()
     )
@@ -209,7 +209,7 @@ def _embalagem_do_insumo(insumo: CamisetaInsumo) -> Decimal:
     Se alguém preencher o campo num ROLO_TECIDO, a sugestão ignora em vez de pedir um peso
     redondo que o fornecedor não garante.
     """
-    if insumo.categoria == CATEGORIA_TECIDO:
+    if insumo.categoria == CATEGORIA_ROLO_TECIDO:
         return ZERO
     return _dec(insumo.embalagem_compra)
 
@@ -330,14 +330,7 @@ def _linhas_de_aviamento(db: Session, pendentes: dict[int, int], margem: Decimal
     insumos: dict[int, CamisetaInsumo] = {}
 
     for id_modelo, pecas in pendentes.items():
-        itens_ficha = (
-            db.query(CamisetaFichaTecnica)
-            .filter(
-                CamisetaFichaTecnica.id_modelo == id_modelo,
-                CamisetaFichaTecnica.tipo_insumo != TIPO_TECIDO_PRINCIPAL,
-            )
-            .all()
-        )
+        itens_ficha = db.query(CamisetaFichaTecnica).filter_by(id_modelo=id_modelo).all()
         for necessidade in calcular_necessidades(itens_ficha, pecas, margem):
             chave = necessidade.insumo.id_insumo
             insumos[chave] = necessidade.insumo

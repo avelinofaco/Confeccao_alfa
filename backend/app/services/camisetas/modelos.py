@@ -15,6 +15,7 @@ from app.models.camisetas import (
 from app.models.camisetas_sku import CamisetaPedidoItem, CamisetaVariacao, CamisetaMovimentoEstoque
 from app.schemas.camisetas import CamisetaModeloCreate, CamisetaModeloResponse, CamisetaModeloUpdate
 from app.schemas.camisetas_sku import TamanhoResponse
+from app.services.camisetas.consumo import sincronizar_consumo_da_malha
 from app.services.camisetas.grades import obter_grade, obter_grade_padrao, rotulos_da_grade, texto_grade
 
 
@@ -97,6 +98,9 @@ def atualizar_modelo(db: Session, id_modelo: int, dados: CamisetaModeloUpdate) -
     modelo.preco_venda_lisa = dados.preco_venda_lisa
     modelo.acrescimo_estampa = dados.acrescimo_estampa
     modelo.descricao = dados.descricao
+    # A linha de malha da ficha técnica guarda o mesmo parâmetro e aparece na tela: ou
+    # acompanha a edição, ou volta a divergir calada.
+    sincronizar_consumo_da_malha(modelo)
     if dados.id_grade is not None or modelo.grade is None:
         definir_grade(db, modelo, dados.id_grade)
     db.commit()

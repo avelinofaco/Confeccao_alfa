@@ -1,4 +1,16 @@
-import { formatarPecasPorKg, formatarPeso } from './numeros';
+// Extensão explícita: o Vite resolve sem ela, mas o runner de teste do Node (ESM puro)
+// não — e era isso que deixava este módulo sem teste possível.
+import { formatarPecasPorKg, formatarPeso } from './numeros.js';
+
+/**
+ * Peso máximo de uma linha de enfesto, em kg. Espelha `PESO_ENFESTO_MAXIMO_KG` do backend
+ * (`app/schemas/camisetas_sku.py`): aqui para avisar antes de enviar, lá para garantir.
+ *
+ * É guarda contra erro de digitação. O campo é `type="number"`, então "12.500" digitado
+ * no lugar de "12,5" entra como doze mil e quinhentos quilos e vai direto para o
+ * rendimento em peças/kg. A linha de enfesto mais pesada da operação real tem 80 kg.
+ */
+export const PESO_ENFESTO_MAXIMO_KG = 500;
 
 /** Rendimento em peças por kg ("5,50 peças/kg"), ou "—" sem dados. */
 export function formatarRendimento(pecas, pesoKg) {
@@ -11,6 +23,11 @@ export function formatarRendimento(pecas, pesoKg) {
 export function problemasDoEnfesto(linhas) {
   const incompleta = linhas.findIndex((l) => !l.id_cor || !l.id_insumo_tecido || !(parseFloat(l.peso_kg) > 0));
   if (incompleta >= 0) return `Complete a linha ${incompleta + 1}: cor, rolo de malha e peso maior que zero.`;
+  const pesada = linhas.findIndex((l) => parseFloat(l.peso_kg) > PESO_ENFESTO_MAXIMO_KG);
+  if (pesada >= 0) {
+    return `O peso da linha ${pesada + 1} passa do limite de ${formatarPeso(PESO_ENFESTO_MAXIMO_KG)}. `
+      + 'Confira a vírgula: este campo usa ponto para decimal, então 12.500 são doze mil e quinhentos quilos.';
+  }
   const cores = linhas.map((l) => String(l.id_cor));
   const repetida = cores.findIndex((cor, indice) => cores.indexOf(cor) !== indice);
   if (repetida >= 0) return `A cor da linha ${repetida + 1} já está em outra linha; junte o peso numa linha só.`;

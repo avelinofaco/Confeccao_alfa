@@ -318,3 +318,115 @@ def test_013_vai_e_volta_sem_deixar_resto(tmp_path):
 
     rodar_alembic("upgrade", "head", url=url)
     rodar_alembic("check", url=url)
+
+
+ANTERIOR_A_015 = "20261126_014_embalagem_compra_insumo"
+
+
+def colunas(url, tabela):
+    engine = sa.create_engine(url)
+    try:
+        return {coluna["name"] for coluna in sa.inspect(engine).get_columns(tabela)}
+    finally:
+        engine.dispose()
+
+
+def test_015_alinha_a_linha_de_malha_da_ficha_ao_consumo_do_modelo(tmp_path):
+    """O caso da base de produção: ficha 0,1800 contra `consumo_tecido_kg` 0,2000.
+
+    Fica o valor do modelo, que é o que o cálculo sempre usou — é com ele que as OPs
+    foram planejadas. O aviamento não é tocado: lá o consumo da ficha é a única fonte.
+    """
+    url = f"sqlite:///{tmp_path / 'ficha.db'}"
+    rodar_alembic("upgrade", ANTERIOR_A_015, url=url)
+    engine = sa.create_engine(url)
+    with engine.begin() as conexao:
+        conexao.execute(sa.text(
+            "INSERT INTO camisetas_modelos (id_modelo, nome_modelo, consumo_tecido_kg) VALUES (1, 'Básica', 0.2000)"
+        ))
+        conexao.execute(sa.text(
+            "INSERT INTO camisetas_insumos (id_insumo, codigo, categoria, tipo_malha_ou_aviamento, unidade_medida) "
+            "VALUES (1, 'MALHA-01', 'ROLO_TECIDO', 'Meia Malha 30.1', 'kg'), "
+            "(2, 'AV-ETIQ-01', 'AVIAMENTO', 'Etiqueta Cetim', 'unidades')"
+        ))
+        conexao.execute(sa.text(
+            "INSERT INTO camisetas_fichas_tecnicas (id_ficha, id_modelo, id_insumo, tipo_insumo, descricao_insumo, "
+            "consumo_unitario, unidade_medida) VALUES "
+            "(1, 1, 1, 'Tecido / Ribana', 'Meia Malha 30.1', 0.1800, 'kg'), "
+            "(2, 1, 2, 'Etiqueta', 'Etiqueta Cetim', 1.0000, 'unidades')"
+        ))
+    engine.dispose()
+
+    rodar_alembic("upgrade", "head", url=url)
+
+    engine = sa.create_engine(url)
+    with engine.connect() as conexao:
+        consumos = dict(conexao.execute(sa.text(
+            "SELECT id_ficha, consumo_unitario FROM camisetas_fichas_tecnicas ORDER BY id_ficha")).all())
+    engine.dispose()
+    assert float(consumos[1]) == 0.2000, "a linha de malha deveria seguir o consumo do modelo"
+    assert float(consumos[2]) == 1.0000, "o aviamento não deveria ser tocado"
+
+
+def test_015_vai_e_volta_com_as_colunas_do_instantaneo(tmp_path):
+    url = f"sqlite:///{tmp_path / 'instantaneo.db'}"
+    rodar_alembic("upgrade", ANTERIOR_A_015, url=url)
+    assert "consumo_teorico_kg_peca" not in colunas(url, "camisetas_ordens_producao")
+
+    rodar_alembic("upgrade", "head", url=url)
+    assert "consumo_teorico_kg_peca" in colunas(url, "camisetas_ordens_producao")
+    assert "preco_kg_no_momento" in colunas(url, "camisetas_op_cores")
+
+    rodar_alembic("downgrade", ANTERIOR_A_015, url=url)
+    assert "consumo_teorico_kg_peca" not in colunas(url, "camisetas_ordens_producao")
+    assert "preco_kg_no_momento" not in colunas(url, "camisetas_op_cores")
+
+    rodar_alembic("upgrade", "head", url=url)
+    rodar_alembic("check", url=url)
+
+
+ANTERIOR_A_017 = "20261129_016_faccao_prazo_bloqueio"
+COLUNAS_DO_CUSTO = {"valor_por_peca", "custo_aviamentos_total", "id_despesa"}
+
+
+def test_017_vai_e_volta_com_as_colunas_de_custo_da_remessa(tmp_path):
+    url = f"sqlite:///{tmp_path / 'custo.db'}"
+    rodar_alembic("upgrade", ANTERIOR_A_017, url=url)
+    assert not (COLUNAS_DO_CUSTO & colunas(url, "camisetas_costura_faccoes"))
+
+    rodar_alembic("upgrade", "head", url=url)
+    assert COLUNAS_DO_CUSTO.issubset(colunas(url, "camisetas_costura_faccoes"))
+
+    rodar_alembic("downgrade", ANTERIOR_A_017, url=url)
+    assert not (COLUNAS_DO_CUSTO & colunas(url, "camisetas_costura_faccoes"))
+
+    rodar_alembic("upgrade", "head", url=url)
+    rodar_alembic("check", url=url)
+
+
+def test_017_nao_inventa_valor_para_remessa_antiga(tmp_path):
+    """Sem valor combinado, a coluna fica nula: o CMV do mês diz "incompleto", e isso é a
+    informação verdadeira. Preencher com um valor de mercado colocaria no DRE um custo que
+    ninguém acertou com a facção."""
+    url = f"sqlite:///{tmp_path / 'custo_antigo.db'}"
+    rodar_alembic("upgrade", ANTERIOR_A_017, url=url)
+    engine = sa.create_engine(url)
+    with engine.begin() as conexao:
+        conexao.execute(sa.text(
+            "INSERT INTO camisetas_modelos (id_modelo, nome_modelo, consumo_tecido_kg) VALUES (1, 'M', 0.18)"))
+        conexao.execute(sa.text(
+            "INSERT INTO camisetas_ordens_producao (id_op, codigo_op, id_modelo, peso_malha_enviado_kg) "
+            "VALUES (1, 'OP-1', 1, 20)"))
+        conexao.execute(sa.text(
+            "INSERT INTO camisetas_costura_faccoes (id_costura, id_op, nome_faccao, quantidade_enviada) "
+            "VALUES (1, 1, 'Oficina Antiga', 100)"))
+    engine.dispose()
+
+    rodar_alembic("upgrade", "head", url=url)
+
+    engine = sa.create_engine(url)
+    with engine.connect() as conexao:
+        linha = conexao.execute(sa.text(
+            "SELECT valor_por_peca, custo_aviamentos_total, id_despesa FROM camisetas_costura_faccoes")).one()
+    engine.dispose()
+    assert tuple(linha) == (None, None, None)

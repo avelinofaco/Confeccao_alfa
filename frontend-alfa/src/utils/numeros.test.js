@@ -11,6 +11,7 @@ import { describe, it } from 'node:test';
 
 import {
   formatarMoeda,
+  formatarMoedaCurta,
   formatarNumero,
   formatarPecas,
   formatarPecasPorKg,
@@ -21,6 +22,27 @@ import {
   paraCampoNumerico,
   siglaUnidade,
 } from './numeros.js';
+
+describe('formatarMoedaCurta', () => {
+  it('omite os centavos, que são ruído em eixo e rótulo de barra', () => {
+    assert.equal(formatarMoedaCurta(2000), 'R$ 2.000');
+    assert.equal(formatarMoedaCurta(20688), 'R$ 20.688');
+  });
+
+  it('usa ponto como separador de milhar, como manda o pt-BR', () => {
+    assert.match(formatarMoedaCurta(32925), /^R\$ 32\.925$/);
+  });
+
+  it('arredonda para o real mais próximo em vez de truncar', () => {
+    assert.equal(formatarMoedaCurta(1999.6), 'R$ 2.000');
+  });
+
+  it('zero e valor ausente saem como R$ 0', () => {
+    assert.equal(formatarMoedaCurta(0), 'R$ 0');
+    assert.equal(formatarMoedaCurta(null), 'R$ 0');
+    assert.equal(formatarMoedaCurta(undefined), 'R$ 0');
+  });
+});
 
 describe('formatarPeso', () => {
   it('usa vírgula decimal: 20 kg nunca sai como "20.000 kg"', () => {

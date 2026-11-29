@@ -14,9 +14,11 @@ import { useConfirm } from '../components/feedback/useConfirm';
 import { buscarEmParalelo } from '../services/buscarEmParalelo';
 import api from '../services/api';
 import { formatarPecas, formatarPecasPorKg, formatarPeso, formatarPesoCurto } from '../utils/numeros';
+import { descreverConsumoPrevisto, descreverCustoDaMalha } from '../utils/consumo';
 import Sidebar from '../components/Sidebar';
 import { FormNovaOp } from '../components/producao/FormNovaOp';
 import { ModalCorteOp } from '../components/producao/ModalCorteOp';
+import { QuadroRendimento } from '../components/producao/QuadroRendimento';
 import '../components/cadastros/cadastros.css';
 import './CorteRendimentoCamisetas.css';
 
@@ -26,6 +28,7 @@ function CorteRendimentoCamisetas() {
   const [cores, setCores] = useState([]);
   const [ordens, setOrdens] = useState([]);
   const [pedidosAbertos, setPedidosAbertos] = useState([]);
+  const [rendimento, setRendimento] = useState(null);
   const [loading, setLoading] = useState(false);
   const [menuMobileAberto, setMenuMobileAberto] = useState(false);
   const toast = useToast();
@@ -42,13 +45,15 @@ function CorteRendimentoCamisetas() {
       '/camisetas/ordens/',
       '/camisetas/cores/',
       '/camisetas/pedidos/',
+      '/camisetas/ordens/rendimento/',
     ]);
-    const [listaMods, listaTecs, listaOps, listaCores, listaPeds] = dados;
+    const [listaMods, listaTecs, listaOps, listaCores, listaPeds, apuracao] = dados;
     setModelos(listaMods);
     setTecidos(listaTecs);
     setOrdens(listaOps);
     setCores(listaCores);
     setPedidosAbertos((listaPeds || []).filter((p) => p.status_pedido !== 'Entregue'));
+    setRendimento(apuracao);
     setLoading(false);
     if (houveFalha) {
       toast.erro('Não foi possível carregar todos os dados de corte. Verifique a conexão e recarregue a página.');
@@ -92,11 +97,8 @@ function CorteRendimentoCamisetas() {
     }
   };
 
-  // Métricas do Topo
-  const totalKgCortados = ordens.reduce((acc, o) => acc + parseFloat(o.peso_malha_enviado_kg || 0), 0);
-  const totalPecasCortadas = ordens.reduce((acc, o) => acc + (o.pecas_reais_cortadas || 0), 0);
-  // Sem nada cortado não há rendimento: mostrar um valor fixo aqui fingia um dado que não existe.
-  const mediaRendimento = totalKgCortados > 0 ? totalPecasCortadas / totalKgCortados : null;
+  // As métricas do topo vêm de `/camisetas/ordens/rendimento/`: uma fonte só para o
+  // número, medida na linha de enfesto e sem contar linha ainda não cortada.
 
   return (
     <div className="corte-camisetas-container">
@@ -130,7 +132,7 @@ function CorteRendimentoCamisetas() {
         <header className="corte-header">
           <h1>
             <Layers size={28} color="#2563eb" />
-            6. Tela de Corte e Rendimento (Planejamento e Controle - PCP)
+            Corte e rendimento (PCP)
           </h1>
           <p>
             Gerencie as Ordens de Produção (OPs) e meça a eficiência do aproveitamento da malha na mesa de corte:
@@ -138,25 +140,32 @@ function CorteRendimentoCamisetas() {
           </p>
         </header>
 
-        {/* INDICADORES RÁPIDOS */}
+        {/* INDICADORES RÁPIDOS
+            Os três vêm da apuração do servidor, que mede na linha de enfesto e descarta
+            linha ainda não cortada. O cálculo que vivia aqui somava o peso de OP sem
+            corte com zero peça, o que empurrava o rendimento para baixo. */}
         <section className="metricas-corte-bar">
           <div className="metrica-corte-card">
-            <span>Total Malha Enfesta/Cortada</span>
-            <h3>{formatarPesoCurto(totalKgCortados)}</h3>
+            <span>Malha enfestada com corte apurado</span>
+            <h3>{formatarPesoCurto(rendimento?.peso_enfestado_kg ?? 0)}</h3>
           </div>
 
           <div className="metrica-corte-card">
-            <span>Peças Reais Cortadas</span>
-            <h3 style={{ color: '#2563eb' }}>{formatarPecas(totalPecasCortadas)}</h3>
+            <span>Peças reais cortadas</span>
+            <h3 style={{ color: '#2563eb' }}>{formatarPecas(rendimento?.pecas_cortadas ?? 0)}</h3>
           </div>
 
           <div className="metrica-corte-card">
-            <span>Rendimento Médio Global</span>
+            <span>Rendimento agregado do período</span>
             <h3 style={{ color: '#059669' }}>
-              {mediaRendimento === null ? '—' : formatarPecasPorKg(mediaRendimento)}
+              {rendimento?.rendimento_apurado_pecas_kg == null
+                ? '—'
+                : formatarPecasPorKg(rendimento.rendimento_apurado_pecas_kg)}
             </h3>
           </div>
         </section>
+
+        <QuadroRendimento apuracao={rendimento} />
 
         {/* PASSO A PASSO 1: ABERTURA DE NOVA OP */}
         <div className="form-op-card">
@@ -257,9 +266,21 @@ function CorteRendimentoCamisetas() {
 
                       <td className="td-num">
                         <strong>{formatarPeso(op.peso_malha_enviado_kg)}</strong>
+                        {/* Custo pelo preço do kg gravado na abertura, não pelo preço de
+                            hoje: o custo médio do rolo muda a cada nota de compra. */}
+                        {descreverCustoDaMalha(op) && (
+                          <span className="td-detalhe" title="Custo da malha pelo preço do kg no dia do enfesto">
+                            {descreverCustoDaMalha(op)}
+                          </span>
+                        )}
                       </td>
                       <td className="td-num">
                         {op.pecas_planejadas ? formatarPecas(op.pecas_planejadas) : '—'}
+                        {/* De onde saiu a previsão: o parâmetro gravado na abertura, ou a
+                            faixa inferida quando a OP é anterior ao instantâneo. */}
+                        <span className="td-detalhe" title="Consumo de malha por peça usado na previsão">
+                          {descreverConsumoPrevisto(op)}
+                        </span>
                       </td>
                       <td className="td-num">
                         {op.pecas_reais_cortadas ? (

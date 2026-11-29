@@ -56,6 +56,9 @@ class CamisetaOpCor(Base):
     id_cor = Column(Integer, ForeignKey("camisetas_cores.id_cor", ondelete="RESTRICT"), nullable=False)
     id_insumo_tecido = Column(Integer, ForeignKey("camisetas_insumos.id_insumo", ondelete="SET NULL"), nullable=True)
     peso_kg = Column(Numeric(10, 3), nullable=False)
+    # Custo médio do rolo no momento do enfesto. O custo médio corrente muda a cada nota de
+    # compra; sem este instantâneo, o custo de uma OP fechada mudava sozinho depois.
+    preco_kg_no_momento = Column(Numeric(12, 4), nullable=True)
 
     op = relationship("CamisetaOrdemProducao", back_populates="cores")
     cor = relationship("CamisetaCor")

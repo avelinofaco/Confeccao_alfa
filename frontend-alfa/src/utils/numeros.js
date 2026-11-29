@@ -67,6 +67,17 @@ export const formatarMoeda = (valor) =>
   new Intl.NumberFormat(LOCALE, { style: 'currency', currency: 'BRL' }).format(Number(valor) || 0);
 
 /**
+ * Valor em reais sem centavos: "R$ 20.688".
+ *
+ * Para marca de eixo e rótulo de barra, onde os centavos são ruído e o espaço é curto.
+ * Em gráfico, prefira isto a abreviar em "k": com as marcas redondas de `marcasDoEixo`
+ * o valor cabe inteiro, e valor inteiro não tem como enganar o leitor. Monta o prefixo à
+ * mão de propósito: `style: 'currency'` insere espaço indivisível entre "R$" e o número,
+ * que depois não casa com nenhuma asserção escrita com espaço comum.
+ */
+export const formatarMoedaCurta = (valor) => `R$ ${formatarNumero(valor, { min: 0, max: 0 })}`;
+
+/**
  * Para `<input type="number">` e corpos de requisição: ponto decimal, sem separador
  * de milhar. É o único lugar onde `toFixed` é correto.
  */

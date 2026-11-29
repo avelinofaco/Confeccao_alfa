@@ -130,7 +130,7 @@ function ProdutosProntosCamisetas() {
       <Sidebar />
       <main className="produtos-main">
         <header className="page-header">
-          <h1><Boxes size={28} color="#2563eb" aria-hidden="true" /> 8. Produtos Prontos</h1>
+          <h1><Boxes size={28} color="#2563eb" aria-hidden="true" /> Produtos prontos</h1>
           <p>Peças acabadas por modelo, cor e tamanho. Clique numa quantidade para ajustar, definir o mínimo ou ver o histórico.</p>
         </header>
 
