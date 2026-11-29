@@ -1,8 +1,12 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 
+from alembic import command
+from alembic.config import Config
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import inspect
 from app.core import config
 from app.core.auth import usuario_atual
 from app.core.bootstrap import criar_primeiro_usuario
@@ -11,12 +15,29 @@ from app.routers import estoque, ficha_tecnica, producao, costura, comercial, eq
 from app.models import camisetas as camisetas_models, camisetas_estampas, camisetas_faccoes  # noqa: F401
 from app.database import engine, Base, SessionLocal
 
-# Comando para criar as tabelas no PostgreSQL (caso ainda não existam)
-Base.metadata.create_all(bind=engine)
+
+def _aplicar_migracoes() -> None:
+    """Aplica migrações pendentes do Alembic na subida (ignora SQLite em memória dos testes)."""
+    if str(engine.url) == "sqlite://":
+        return
+    alembic_ini = Path(__file__).resolve().parents[1] / "alembic.ini"
+    if not alembic_ini.exists():
+        return
+    cfg = Config(str(alembic_ini))
+    cfg.set_main_option("script_location", str(alembic_ini.parent / "alembic"))
+    cfg.attributes["configure_logger"] = False
+    tabelas = set(inspect(engine).get_table_names())
+    # Bancos criados só via create_all() antes do Alembic precisam de marco inicial antes do upgrade.
+    if "alembic_version" not in tabelas and "camisetas_ordens_producao" in tabelas:
+        command.stamp(cfg, "20261126_014_embalagem_compra_insumo")
+    command.upgrade(cfg, "head")
+
 
 @asynccontextmanager
 async def ciclo_de_vida(_app: FastAPI):
-    """Na subida, garante que exista uma conta para entrar (ver app/core/bootstrap.py)."""
+    """Na subida, aplica migrações, garante tabelas e cria conta inicial se necessário."""
+    _aplicar_migracoes()
+    Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
         criar_primeiro_usuario(db, config.ADMIN_LOGIN, config.ADMIN_SENHA)

@@ -20,7 +20,7 @@ from app.models import usuarios, estoque, ficha_tecnica, producao, costura, come
 config = context.config
 
 # Configura o sistema de log do alembic se o ini tiver configuração
-if config.config_file_name is not None:
+if config.config_file_name is not None and config.attributes.get("configure_logger", True):
     fileConfig(config.config_file_name)
 
 # Configura a URL de banco a partir da variável de ambiente carregada no database.py
