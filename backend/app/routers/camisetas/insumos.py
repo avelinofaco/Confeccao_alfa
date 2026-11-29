@@ -171,11 +171,44 @@ def registrar_entrada_estoque(entrada_in: CamisetaEntradaInsumoCreate, db: Sessi
 
 @router.get("/insumos/entradas/", response_model=List[CamisetaEntradaInsumoResponse])
 def listar_entradas_estoque(id_insumo: Optional[int] = None, db: Session = Depends(get_db)):
-    """Lista as notas fiscais e entradas registradas no estoque."""
+    """Lista as notas fiscais e entradas registradas no estoque, com onde cada insumo foi usado."""
+    from app.models.camisetas import CamisetaFichaTecnica, CamisetaOrdemProducao
+    from app.models.camisetas_sku import CamisetaOpCor
+
+    usos_por_insumo: dict[int, list[str]] = {}
+    for op_cor in db.query(CamisetaOpCor).all():
+        codigo = op_cor.op.codigo_op if op_cor.op else f"OP #{op_cor.id_op}"
+        usos_por_insumo.setdefault(op_cor.id_insumo_tecido, []).append(
+            f"{codigo} ({float(op_cor.peso_kg):.1f} kg)"
+        )
+    for op in db.query(CamisetaOrdemProducao).all():
+        if not op.cores and op.id_insumo_tecido:
+            usos_por_insumo.setdefault(op.id_insumo_tecido, []).append(
+                f"{op.codigo_op} ({float(op.peso_malha_enviado_kg or 0):.1f} kg)"
+            )
+    for ficha in db.query(CamisetaFichaTecnica).filter(CamisetaFichaTecnica.id_insumo.isnot(None)).all():
+        nome_mod = ficha.modelo.nome_modelo if ficha.modelo else f"Modelo #{ficha.id_modelo}"
+        rotulo = f"Ficha: {nome_mod}"
+        if rotulo not in usos_por_insumo.get(ficha.id_insumo, []):
+            usos_por_insumo.setdefault(ficha.id_insumo, []).append(rotulo)
+
     query = db.query(CamisetaEntradaInsumo)
     if id_insumo is not None:
         query = query.filter(CamisetaEntradaInsumo.id_insumo == id_insumo)
-    return query.order_by(CamisetaEntradaInsumo.id_entrada.asc()).all()
+    entradas = query.order_by(CamisetaEntradaInsumo.id_entrada.asc()).all()
+    return [
+        CamisetaEntradaInsumoResponse(
+            id_entrada=e.id_entrada,
+            id_insumo=e.id_insumo,
+            numero_nota_fiscal=e.numero_nota_fiscal,
+            fornecedor=e.fornecedor,
+            quantidade=e.quantidade,
+            valor_total=e.valor_total,
+            data_entrada=e.data_entrada,
+            usos_producao=usos_por_insumo.get(e.id_insumo, []),
+        )
+        for e in entradas
+    ]
 
 
 @router.put("/insumos/entradas/{id_entrada}", response_model=CamisetaEntradaInsumoResponse)

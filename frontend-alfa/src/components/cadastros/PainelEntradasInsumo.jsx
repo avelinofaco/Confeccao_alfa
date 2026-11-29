@@ -147,6 +147,7 @@ export function PainelEntradasInsumo({ insumos, refreshKey, onAlterado }) {
                 <th scope="col">Data</th>
                 <th scope="col">Insumo</th>
                 <th scope="col">NF / Fornecedor</th>
+                <th scope="col">Uso na Produção</th>
                 <th scope="col" style={{ textAlign: 'right' }}>Quantidade</th>
                 <th scope="col" style={{ textAlign: 'right' }}>Valor Total</th>
                 <th scope="col" style={{ textAlign: 'right' }}>Unitário</th>
@@ -155,9 +156,9 @@ export function PainelEntradasInsumo({ insumos, refreshKey, onAlterado }) {
             </thead>
             <tbody>
               {carregando ? (
-                <tr><td colSpan="7" style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>Carregando lançamentos...</td></tr>
+                <tr><td colSpan="8" style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>Carregando lançamentos...</td></tr>
               ) : entradas.length === 0 ? (
-                <tr><td colSpan="7" style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>Nenhum lançamento registrado.</td></tr>
+                <tr><td colSpan="8" style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>Nenhum lançamento registrado.</td></tr>
               ) : (
                 entradas.map((ent) => {
                   const ins = mapaInsumos.get(ent.id_insumo);
@@ -174,6 +175,15 @@ export function PainelEntradasInsumo({ insumos, refreshKey, onAlterado }) {
                       <td>
                         <span>{ent.numero_nota_fiscal || '—'}</span>
                         {ent.fornecedor ? <span style={{ display: 'block', fontSize: '0.78rem', color: '#64748b' }}>{ent.fornecedor}</span> : null}
+                      </td>
+                      <td>
+                        {ent.usos_producao?.length > 0 ? (
+                          <span style={{ fontSize: '0.78rem', color: '#0369a1', fontWeight: 600 }}>
+                            {ent.usos_producao.join(' · ')}
+                          </span>
+                        ) : (
+                          <span style={{ fontSize: '0.78rem', color: '#64748b' }}>Sem uso em OP</span>
+                        )}
                       </td>
                       <td style={{ textAlign: 'right' }}>{formatarQuantidade(qtd, ins?.unidade_medida || '')}</td>
                       <td style={{ textAlign: 'right', fontWeight: 700 }}>{formatarMoeda(val)}</td>

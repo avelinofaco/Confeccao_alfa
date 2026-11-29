@@ -131,6 +131,7 @@ class CamisetaEntradaInsumoResponse(BaseModel):
     quantidade: Decimal
     valor_total: Decimal
     data_entrada: Optional[datetime] = None
+    usos_producao: List[str] = Field(default_factory=list)
     model_config = ConfigDict(from_attributes=True)
 
 
