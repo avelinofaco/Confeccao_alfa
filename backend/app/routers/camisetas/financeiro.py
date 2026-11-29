@@ -117,6 +117,33 @@ def lancar_outros_custos(reg_in: CamisetaRegistroFinanceiroCreate, db: Session =
     return para_resposta_registro(apurar_mes(db, reg_in.mes_ano))
 
 
+@router.post("/financeiro/preencher-instantaneos")
+def preencher_instantaneos_historicos(db: Session = Depends(get_db)):
+    """Preenche preco_kg_no_momento e custo_aviamentos_total onde ainda estiver nulo."""
+    from decimal import Decimal
+    from app.models.camisetas import CamisetaCosturaFaccao, CamisetaInsumo
+    from app.models.camisetas_sku import CamisetaOpCor
+    from app.services.camisetas.estoque import calcular_necessidades, custo_das_necessidades
+
+    cores_atualizadas = 0
+    for linha in db.query(CamisetaOpCor).filter(CamisetaOpCor.preco_kg_no_momento.is_(None)).all():
+        insumo = db.get(CamisetaInsumo, linha.id_insumo_tecido)
+        if insumo is not None and insumo.preco_custo_medio is not None:
+            linha.preco_kg_no_momento = insumo.preco_custo_medio
+            cores_atualizadas += 1
+
+    remessas_atualizadas = 0
+    for rem in db.query(CamisetaCosturaFaccao).filter(CamisetaCosturaFaccao.custo_aviamentos_total.is_(None)).all():
+        if rem.op is not None:
+            margem = rem.margem_seguranca_aviamentos_percentual or Decimal("0")
+            necessidades = calcular_necessidades(db, rem.op.id_modelo, rem.quantidade_enviada, margem)
+            rem.custo_aviamentos_total = custo_das_necessidades(db, necessidades)
+            remessas_atualizadas += 1
+
+    db.commit()
+    return {"ops_cor_atualizadas": cores_atualizadas, "remessas_atualizadas": remessas_atualizadas}
+
+
 @router.get("/financeiro/dre/", response_model=CamisetaDreMensalResponse)
 def obter_dre_mensal(
     mes_ano: str = Query(..., description="Mês no formato AAAA-MM, ex.: 2026-10"),

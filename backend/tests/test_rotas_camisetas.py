@@ -31,6 +31,7 @@ ROTAS_ESPERADAS = {
     ("GET", "/camisetas/financeiro/apuracao-mensal/"),
     ("GET", "/camisetas/financeiro/"),
     ("POST", "/camisetas/financeiro/"),
+    ("POST", "/camisetas/financeiro/preencher-instantaneos"),
     ("GET", "/camisetas/financeiro/dre/"),
     ("GET", "/camisetas/financeiro/despesas/"),
     ("POST", "/camisetas/financeiro/despesas/"),
