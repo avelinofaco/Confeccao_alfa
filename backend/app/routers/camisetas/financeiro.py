@@ -137,7 +137,7 @@ def preencher_instantaneos_historicos(db: Session = Depends(get_db)):
         if rem.op is not None:
             margem = rem.margem_seguranca_aviamentos_percentual or Decimal("0")
             necessidades = calcular_necessidades(db, rem.op.id_modelo, rem.quantidade_enviada, margem)
-            rem.custo_aviamentos_total = custo_das_necessidades(db, necessidades)
+            rem.custo_aviamentos_total = custo_das_necessidades(necessidades)
             remessas_atualizadas += 1
 
     db.commit()
