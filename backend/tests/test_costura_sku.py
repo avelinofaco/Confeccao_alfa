@@ -26,6 +26,12 @@ def _retorno(modelo, cor, **quantidades):
     return [{"id_cor": cor.id_cor, "id_tamanho": tamanho(modelo, r).id_tamanho, "quantidade": q} for r, q in quantidades.items()]
 
 
+# Nestes testes a remessa é enviada e devolvida no mesmo instante, e o servidor passou a
+# avisar que o intervalo é implausível, pedindo a data real ou a confirmação. O que está
+# sob teste aqui é o retorno por SKU, não o prazo (ver tests/test_prazo_e_bloqueios.py).
+CONFIRMA_IMEDIATO = {"confirmar_retorno_imediato": True}
+
+
 def test_envio_por_sku_grava_itens_e_total(client, db):
     _, _, op = _op_cortada_por_sku(client, db)
     resposta = _enviar(client, op, [{"id_variacao": _sku(op, "P"), "quantidade": 20},
@@ -57,7 +63,7 @@ def test_retorno_por_sku_lanca_entrada_e_perdas(client, db):
     remessa = _enviar(client, op, [{"id_variacao": _sku(op, "P"), "quantidade": 20},
                                    {"id_variacao": _sku(op, "M"), "quantidade": 10}]).json()
     resposta = client.put(f"/camisetas/costura/{remessa['id_costura']}/retornar",
-                          json={"itens": _retorno(modelo, preto, P=19, M=10)})
+                          json={"itens": _retorno(modelo, preto, P=19, M=10), **CONFIRMA_IMEDIATO})
     assert resposta.status_code == 200
     corpo = resposta.json()
     assert (corpo["quantidade_retornada"], corpo["perdas_pecas"]) == (29, 1)
@@ -71,17 +77,17 @@ def test_retorno_de_sku_nao_enviado_ou_acima_do_enviado_retorna_400(client, db):
     modelo, preto, op = _op_cortada_por_sku(client, db)
     remessa = _enviar(client, op, [{"id_variacao": _sku(op, "P"), "quantidade": 10}]).json()
     url = f"/camisetas/costura/{remessa['id_costura']}/retornar"
-    assert client.put(url, json={"itens": _retorno(modelo, preto, M=1)}).status_code == 400
-    assert client.put(url, json={"itens": _retorno(modelo, preto, P=11)}).status_code == 400
+    assert client.put(url, json={"itens": _retorno(modelo, preto, M=1), **CONFIRMA_IMEDIATO}).status_code == 400
+    assert client.put(url, json={"itens": _retorno(modelo, preto, P=11), **CONFIRMA_IMEDIATO}).status_code == 400
 
 
 def test_remessa_antiga_aceita_distribuicao_livre_ate_o_total(client, db):
     modelo, preto, branco = criar_modelo(db), criar_cor(db), criar_cor(db, "Branco", "#FFFFFF")
     remessa = criar_remessa(db, criar_op_cortada(db, modelo, pecas=100), quantidade=50)
     url = f"/camisetas/costura/{remessa.id_costura}/retornar"
-    acima = client.put(url, json={"itens": _retorno(modelo, preto, P=30) + _retorno(modelo, branco, M=21)})
+    acima = client.put(url, json={"itens": _retorno(modelo, preto, P=30) + _retorno(modelo, branco, M=21), **CONFIRMA_IMEDIATO})
     assert acima.status_code == 400
-    ok = client.put(url, json={"itens": _retorno(modelo, preto, P=30) + _retorno(modelo, branco, M=18)})
+    ok = client.put(url, json={"itens": _retorno(modelo, preto, P=30) + _retorno(modelo, branco, M=18), **CONFIRMA_IMEDIATO})
     assert ok.status_code == 200
     assert (ok.json()["perdas_pecas"], ok.json()["legada"]) == (2, True)
     saldos = {(v.cor.nome, v.tamanho.rotulo): v.saldo for v in db.query(CamisetaVariacao).all()}

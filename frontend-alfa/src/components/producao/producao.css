@@ -46,3 +46,232 @@
 @media (max-width: 720px) {
   .producao-linha-cor { grid-template-columns: 1fr; }
 }
+
+/* QUADRO DE RENDIMENTO — por rolo de malha e por tipo
+   Substitui o "tecido de maior rendimento", que elegia um vencedor entre códigos de um
+   mesmo tipo comercial. Quem decide compra precisa do quadro, não do pódio. */
+.quadro-rendimento {
+  background: #ffffff;
+  border: 1px solid #e7e5e4;
+  border-radius: 10px;
+  padding: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
+.quadro-rendimento h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+  font-size: 1.05rem;
+  color: #1c1917;
+}
+
+.quadro-rendimento-resumo {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.quadro-rendimento-resumo > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.7rem 0.85rem;
+  background: #fafaf9;
+  border: 1px solid #ededeb;
+  border-radius: 8px;
+}
+
+.quadro-rendimento-resumo span {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #57534e;
+  font-weight: 700;
+}
+
+.quadro-rendimento-resumo strong {
+  font-size: 1.15rem;
+  color: #1c1917;
+  font-variant-numeric: tabular-nums;
+}
+
+.quadro-rendimento-resumo small {
+  font-size: 0.72rem;
+  color: #57534e;
+}
+
+.quadro-rendimento-tabela {
+  margin-top: 1rem;
+}
+
+.quadro-rendimento-tabela h4 {
+  margin: 0 0 0.2rem;
+  font-size: 0.9rem;
+  color: #1c1917;
+}
+
+.quadro-rendimento-legenda {
+  margin: 0 0 0.5rem;
+  font-size: 0.78rem;
+  color: #57534e;
+  line-height: 1.4;
+}
+
+/* Tabela com quatro colunas numéricas estoura 375 px; o scroll fica na tabela, nunca no
+   corpo da página. */
+.quadro-rendimento-scroll {
+  overflow-x: auto;
+}
+
+.quadro-rendimento-scroll table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.quadro-rendimento-scroll th {
+  text-align: left;
+  padding: 0.45rem 0.6rem;
+  background: #fafaf9;
+  border-bottom: 1px solid #e7e5e4;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #57534e;
+  white-space: nowrap;
+}
+
+.quadro-rendimento-scroll td {
+  padding: 0.45rem 0.6rem;
+  border-bottom: 1px solid #f5f5f4;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.quadro-rendimento-cor {
+  color: #57534e;
+  font-weight: 400;
+}
+
+.quadro-rendimento-valor {
+  font-weight: 700;
+  color: #166534;
+}
+
+/* Registro de bloqueios: os dois totais lado a lado, com cores distintas, porque medem
+   decisões diferentes — o sistema impediu, ou o gestor assumiu a falta e produziu. */
+.painel-bloqueios h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  font-size: 1.05rem;
+  color: #1e293b;
+}
+
+.painel-bloqueios-totais {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.painel-bloqueios-totais > div {
+  padding: 0.75rem 0.9rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.painel-bloqueios-totais span {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #475569;
+}
+
+.painel-bloqueios-totais strong {
+  display: block;
+  margin: 0.15rem 0;
+  font-size: 1.6rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.painel-bloqueios-totais strong.bloqueio {
+  color: #b91c1c;
+}
+
+.painel-bloqueios-totais strong.aviso {
+  color: #b45309;
+}
+
+.painel-bloqueios-totais small {
+  font-size: 0.72rem;
+  color: #64748b;
+}
+
+.painel-bloqueios-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.painel-bloqueio-item {
+  padding: 0.65rem 0.8rem;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  border-left-width: 4px;
+}
+
+.painel-bloqueio-item.bloqueio {
+  border-left-color: #b91c1c;
+}
+
+.painel-bloqueio-item.aviso {
+  border-left-color: #b45309;
+}
+
+.painel-bloqueio-cabecalho {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.25rem;
+}
+
+.painel-bloqueio-item p {
+  margin: 0 0 0.25rem;
+  font-size: 0.85rem;
+  color: #1e293b;
+}
+
+.painel-bloqueio-item small {
+  font-size: 0.72rem;
+  color: #64748b;
+}
+
+.etiqueta-bloqueio {
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.etiqueta-bloqueio.bloqueio {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+.etiqueta-bloqueio.aviso {
+  background: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}

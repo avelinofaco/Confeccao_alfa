@@ -24,7 +24,13 @@ def test_op_continua_em_costura_com_pecas_ainda_nao_enviadas():
 
 
 def _itens(modelo, cor, rotulo, quantidade):
-    return {"itens": [{"id_cor": cor.id_cor, "id_tamanho": tamanho(modelo, rotulo).id_tamanho, "quantidade": quantidade}]}
+    # `confirmar_retorno_imediato` porque a remessa é criada e devolvida no mesmo instante:
+    # o servidor avisa que o intervalo é implausível e pede a data real ou a confirmação.
+    # Aqui o que está sob teste é o retorno, não o prazo (ver tests/test_prazo_e_bloqueios.py).
+    return {
+        "itens": [{"id_cor": cor.id_cor, "id_tamanho": tamanho(modelo, rotulo).id_tamanho, "quantidade": quantidade}],
+        "confirmar_retorno_imediato": True,
+    }
 
 
 def test_api_retorno_duplicado_retorna_409_e_nao_duplica_estoque(client, db):

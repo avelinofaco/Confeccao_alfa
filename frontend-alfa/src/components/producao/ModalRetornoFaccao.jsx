@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import api from '../../services/api';
 import { useToast } from '../feedback/useToast';
+import { useConfirm } from '../feedback/useConfirm';
 import { mensagemDeErro } from '../feedback/mensagemErro';
+import { dataDeHoje } from '../../utils/datas';
 import { chaveCelula, somarValores, valoresParaLista } from '../../utils/grade';
 import { GradeQuantidades } from './GradeQuantidades';
 import { ModalProducao } from './ModalProducao';
@@ -19,9 +21,11 @@ function descreverPerda(perdas) {
 /** Conferência do retorno da facção por cor e tamanho. Remessa antiga: escolhe as cores e distribui o total. */
 export function ModalRetornoFaccao({ remessa, modelo, cores, onFechar, onSalvo }) {
   const toast = useToast();
+  const confirmar = useConfirm();
   const [valores, setValores] = useState(() => enviadosDa(remessa));
   const [coresLivres, setCoresLivres] = useState([]);
   const [corParaIncluir, setCorParaIncluir] = useState('');
+  const [dataRetorno, setDataRetorno] = useState('');
   const [observacoes, setObservacoes] = useState('');
   const [salvando, setSalvando] = useState(false);
 
@@ -41,6 +45,36 @@ export function ModalRetornoFaccao({ remessa, modelo, cores, onFechar, onSalvo }
     setCorParaIncluir('');
   };
 
+  const corpo = (confirmarRetornoImediato) => ({
+    itens: valoresParaLista(valores).map(({ linha, coluna, quantidade }) => ({ id_cor: linha, id_tamanho: coluna, quantidade })),
+    ...(dataRetorno ? { data_retorno: dataRetorno } : {}),
+    observacoes,
+    confirmar_retorno_imediato: confirmarRetornoImediato,
+  });
+
+  /**
+   * O servidor recusa (409) retorno com intervalo implausível desde o envio — o padrão de
+   * quem lança as duas pontas na mesma sessão. O aviso pede a data real; quem confirma
+   * fica registrado no log, que é o que torna o indicador auditável em vez de uma trava.
+   */
+  const registrarComConfirmacao = async () => {
+    const url = `/camisetas/costura/${remessa.id_costura}/retornar`;
+    try {
+      return await api.put(url, corpo(false));
+    } catch (err) {
+      const detalhe = err.response?.status === 409 ? err.response.data?.detail : null;
+      if (typeof detalhe !== 'string' || !detalhe.includes('minutos')) throw err;
+      const confirmou = await confirmar({
+        titulo: 'Esta remessa acabou de sair',
+        mensagem: detalhe,
+        textoConfirmar: 'Registrar assim mesmo',
+        textoCancelar: 'Voltar e informar a data',
+        perigo: true, // foco inicial em voltar: informar a data certa é quase sempre o certo
+      });
+      return confirmou ? api.put(url, corpo(true)) : null;
+    }
+  };
+
   const salvar = async (e) => {
     e.preventDefault();
     if (retornado > remessa.quantidade_enviada) {
@@ -53,11 +87,9 @@ export function ModalRetornoFaccao({ remessa, modelo, cores, onFechar, onSalvo }
     }
     try {
       setSalvando(true);
-      await api.put(`/camisetas/costura/${remessa.id_costura}/retornar`, {
-        itens: valoresParaLista(valores).map(({ linha, coluna, quantidade }) => ({ id_cor: linha, id_tamanho: coluna, quantidade })),
-        observacoes,
-      });
-      toast.sucesso(`Retorno conferido: ${retornado} peças lançadas em Produtos Prontos${perdas > 0 ? ` (${perdas} perdida(s))` : ''}.`);
+      const resposta = await registrarComConfirmacao();
+      if (!resposta) return;
+      toast.sucesso(`Retorno conferido: ${retornado} peças lançadas em Produtos Prontos${descreverPerda(perdas)}.`);
       onSalvo();
     } catch (err) {
       toast.erro(mensagemDeErro(err, 'Erro ao registrar o retorno da facção.'));
@@ -93,6 +125,14 @@ export function ModalRetornoFaccao({ remessa, modelo, cores, onFechar, onSalvo }
         <p className={perdas > 0 ? 'producao-aviso' : 'producao-resumo'} aria-live="polite">
           Voltaram <strong>{retornado}</strong> de {remessa.quantidade_enviada} peças{descreverPerda(perdas)}.
         </p>
+        <div className="cadastro-campo">
+          <label htmlFor="retorno-data">Data do retorno</label>
+          {/* Vazio = hoje. Lote que voltou ontem lançado hoje precisa da data de ontem,
+              senão o prazo medido é o do lançamento, não o da oficina. */}
+          <input id="retorno-data" type="date" max={dataDeHoje()} value={dataRetorno}
+            onChange={(e) => setDataRetorno(e.target.value)} />
+          <span className="form-help-hint">Vazio = hoje.</span>
+        </div>
         <div className="cadastro-campo">
           <label htmlFor="retorno-observacoes">Observações do controle de qualidade</label>
           <textarea id="retorno-observacoes" rows="2" value={observacoes} onChange={(e) => setObservacoes(e.target.value)} />
