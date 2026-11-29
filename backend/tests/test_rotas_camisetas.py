@@ -12,6 +12,8 @@ ROTAS_ESPERADAS = {
     ("GET", "/camisetas/insumos/"),
     ("POST", "/camisetas/insumos/"),
     ("POST", "/camisetas/insumos/entrada/"),
+    ("GET", "/camisetas/insumos/entradas/"),
+    ("DELETE", "/camisetas/insumos/entradas/{id_entrada}"),
     ("GET", "/camisetas/insumos/sugestao-compra/"),
     ("DELETE", "/camisetas/insumos/{id_insumo}"),
     ("GET", "/camisetas/modelos/"),

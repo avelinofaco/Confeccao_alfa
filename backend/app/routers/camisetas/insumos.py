@@ -163,6 +163,30 @@ def registrar_entrada_estoque(entrada_in: CamisetaEntradaInsumoCreate, db: Sessi
     return nova_entrada
 
 
+@router.get("/insumos/entradas/", response_model=List[CamisetaEntradaInsumoResponse])
+def listar_entradas_estoque(id_insumo: Optional[int] = None, db: Session = Depends(get_db)):
+    """Lista as notas fiscais e entradas registradas no estoque."""
+    query = db.query(CamisetaEntradaInsumo)
+    if id_insumo is not None:
+        query = query.filter(CamisetaEntradaInsumo.id_insumo == id_insumo)
+    return query.order_by(CamisetaEntradaInsumo.id_entrada.asc()).all()
+
+
+@router.delete("/insumos/entradas/{id_entrada}", status_code=status.HTTP_204_NO_CONTENT)
+def excluir_entrada_estoque(id_entrada: int, db: Session = Depends(get_db)):
+    """Remove uma nota/entrada de estoque lançada por engano e estorna a quantidade do saldo."""
+    entrada = db.get(CamisetaEntradaInsumo, id_entrada)
+    if not entrada:
+        raise HTTPException(status_code=404, detail="Entrada de estoque não encontrada")
+    insumo = db.get(CamisetaInsumo, entrada.id_insumo)
+    if insumo is not None:
+        novo_saldo = (insumo.saldo_atual or Decimal("0")) - (entrada.quantidade or Decimal("0"))
+        insumo.saldo_atual = max(Decimal("0"), novo_saldo)
+        insumo.atualizado_em = get_utc_now()
+    db.delete(entrada)
+    db.commit()
+
+
 @router.put("/insumos/{id_insumo}", response_model=CamisetaInsumoResponse)
 def editar_insumo(id_insumo: int, dados: CamisetaInsumoUpdate, db: Session = Depends(get_db)):
     """Edição cadastral: não altera saldo nem custo médio."""
