@@ -32,13 +32,19 @@ from app.schemas.camisetas import (
     CamisetaRegistroFinanceiroCreate, CamisetaRegistroFinanceiroResponse, CamisetaApuracaoMensalResponse,
     CamisetaDashboardCompletoResponse, CamisetaCardDestaque, CamisetaItemFinanceiroMensal
 )
-from app.schemas.camisetas import CamisetaInsumoAjuste, CamisetaInsumoUpdate, CamisetaSugestaoCompraResponse
+from app.schemas.camisetas import (
+    CamisetaEntradaInsumoUpdate,
+    CamisetaInsumoAjuste,
+    CamisetaInsumoUpdate,
+    CamisetaSugestaoCompraResponse,
+)
 from app.services.camisetas.cores import validar_cor_opcional
 from app.services.camisetas.estoque import calcular_custo_medio, momento_da_nota
 from app.services.camisetas.sugestao_compra import sugerir_compra
 from app.services.camisetas.insumos import (
     ajustar_saldo_custo_insumo,
     atualizar_insumo,
+    editar_entrada_insumo,
     excluir_insumo,
     montar_resposta_insumo,
 )
@@ -170,6 +176,16 @@ def listar_entradas_estoque(id_insumo: Optional[int] = None, db: Session = Depen
     if id_insumo is not None:
         query = query.filter(CamisetaEntradaInsumo.id_insumo == id_insumo)
     return query.order_by(CamisetaEntradaInsumo.id_entrada.asc()).all()
+
+
+@router.put("/insumos/entradas/{id_entrada}", response_model=CamisetaEntradaInsumoResponse)
+def atualizar_entrada_estoque(
+    id_entrada: int,
+    dados: CamisetaEntradaInsumoUpdate,
+    db: Session = Depends(get_db),
+):
+    """Edita quantidade, valor, data, NF ou fornecedor de uma nota já lançada e recalcula o saldo."""
+    return editar_entrada_insumo(db, id_entrada, dados)
 
 
 @router.delete("/insumos/entradas/{id_entrada}", status_code=status.HTTP_204_NO_CONTENT)

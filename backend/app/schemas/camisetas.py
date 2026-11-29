@@ -133,6 +133,14 @@ class CamisetaEntradaInsumoResponse(BaseModel):
     data_entrada: Optional[datetime] = None
     model_config = ConfigDict(from_attributes=True)
 
+
+class CamisetaEntradaInsumoUpdate(BaseModel):
+    numero_nota_fiscal: Optional[str] = None
+    fornecedor: Optional[str] = None
+    quantidade: Decimal = Field(..., gt=0)
+    valor_total: Decimal = Field(..., ge=0)
+    data_entrada: Optional[date] = None
+
 # ----------------- FICHA TÉCNICA DIGITAL -----------------
 class CamisetaFichaTecnicaBase(BaseModel):
     id_modelo: int

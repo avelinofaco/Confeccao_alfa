@@ -19,6 +19,7 @@ import api from '../services/api';
 import { useToast } from '../components/feedback/useToast';
 import { useConfirm } from '../components/feedback/useConfirm';
 import { ModalEditarInsumo } from '../components/cadastros/ModalEditarInsumo';
+import { PainelEntradasInsumo } from '../components/cadastros/PainelEntradasInsumo';
 import { PainelSugestaoCompra } from '../components/estoque/PainelSugestaoCompra';
 import { formatarMoeda, formatarPesoCurto, formatarQuantidade, siglaUnidade } from '../utils/numeros';
 import { estadoDoInsumo } from '../utils/estoque';
@@ -587,6 +588,12 @@ function EstoqueCamisetas() {
             </table>
           </div>
         </div>
+
+        <PainelEntradasInsumo
+          insumos={insumos}
+          refreshKey={insumos.map((i) => `${i.id_insumo}:${i.saldo_atual}`).join(',')}
+          onAlterado={carregarInsumos}
+        />
 
         {/* MODAL DE ENTRADA RÁPIDA / NF */}
         {modalEntradaAberto && (

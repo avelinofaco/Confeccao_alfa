@@ -1,10 +1,17 @@
 # app/services/camisetas/insumos.py
 """Montagem da resposta e edição cadastral de insumos."""
+from decimal import Decimal
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.erros import ErroNegocio
-from app.models.camisetas import CamisetaInsumo, get_utc_now
-from app.schemas.camisetas import CamisetaInsumoAjuste, CamisetaInsumoResponse, CamisetaInsumoUpdate
+from app.models.camisetas import CamisetaEntradaInsumo, CamisetaInsumo, get_utc_now
+from app.schemas.camisetas import (
+    CamisetaEntradaInsumoUpdate,
+    CamisetaInsumoAjuste,
+    CamisetaInsumoResponse,
+    CamisetaInsumoUpdate,
+)
 from app.services.camisetas.cores import validar_cor_opcional
 
 # Categoria do insumo de malha. Definida num lugar só: é ela — e não o nome que o usuário
@@ -98,3 +105,42 @@ def ajustar_saldo_custo_insumo(db: Session, id_insumo: int, dados: CamisetaInsum
     db.commit()
     db.refresh(insumo)
     return insumo
+
+
+def editar_entrada_insumo(
+    db: Session, id_entrada: int, dados: CamisetaEntradaInsumoUpdate
+) -> CamisetaEntradaInsumo:
+    """Atualiza uma nota de entrada, ajusta o saldo pelo delta e recalcula o custo médio."""
+    entrada = db.get(CamisetaEntradaInsumo, id_entrada)
+    if entrada is None:
+        raise ErroNegocio(404, "Entrada de estoque não encontrada.")
+    delta_qtd = dados.quantidade - (entrada.quantidade or Decimal("0"))
+    entrada.numero_nota_fiscal = dados.numero_nota_fiscal
+    entrada.fornecedor = dados.fornecedor
+    entrada.quantidade = dados.quantidade
+    entrada.valor_total = dados.valor_total
+    if dados.data_entrada is not None:
+        from app.services.camisetas.estoque import momento_da_nota
+        entrada.data_entrada = momento_da_nota(dados.data_entrada)
+
+    insumo = db.get(CamisetaInsumo, entrada.id_insumo)
+    if insumo is not None:
+        insumo.saldo_atual = max(Decimal("0"), (insumo.saldo_atual or Decimal("0")) + delta_qtd)
+        db.flush()
+        totais = (
+            db.query(
+                func.coalesce(func.sum(CamisetaEntradaInsumo.quantidade), 0),
+                func.coalesce(func.sum(CamisetaEntradaInsumo.valor_total), 0),
+            )
+            .filter(CamisetaEntradaInsumo.id_insumo == insumo.id_insumo)
+            .first()
+        )
+        qtd_total = Decimal(str(totais[0] or 0))
+        val_total = Decimal(str(totais[1] or 0))
+        if qtd_total > 0:
+            insumo.preco_custo_medio = (val_total / qtd_total).quantize(Decimal("0.01"))
+        insumo.atualizado_em = get_utc_now()
+
+    db.commit()
+    db.refresh(entrada)
+    return entrada
