@@ -162,7 +162,10 @@ function FichaTecnicaCamisetas() {
         unidadeSugerida = 'unidades';
       } else if (cod.startsWith('MALHA') || insumo.categoria === 'ROLO_TECIDO' || insumo.unidade_medida === 'kg') {
         tipoDetectado = 'Tecido / Ribana';
-        consumoSugerido = '0.030';
+        // Em malha o consumo não é sugestão: é o parâmetro do modelo, e salvar esta linha
+        // grava nele. Sugerir outro número mudaria o cálculo do modelo pelas costas de
+        // quem só quis acrescentar a malha à receita.
+        consumoSugerido = paraCampoNumerico(modeloAtivo?.consumo_tecido_kg ?? 0, 4);
         unidadeSugerida = 'kg';
       }
 
@@ -396,6 +399,21 @@ function FichaTecnicaCamisetas() {
       );
     };
 
+    // Item de malha: o consumo digitado vale como parâmetro do modelo, então o formulário
+    // tem de dizer isso antes de salvar. Quem decide é a categoria do insumo, igual ao
+    // servidor — não o texto do campo "tipo".
+    const insumoDoItem = formItemFicha.id_insumo
+      ? insumosEstoque.find(i => String(i.id_insumo) === String(formItemFicha.id_insumo))
+      : null;
+    const itemEDeMalha = (insumoDoItem?.categoria || '').toUpperCase() === 'ROLO_TECIDO';
+
+    const exemploDeConsumo = formItemFicha.unidade_medida === 'kg'
+      ? 'Ex: 0.030 kg para gola'
+      : 'Ex: 1 para tag ou etiqueta';
+    const dicaDoConsumo = itemEDeMalha
+      ? 'É o consumo de malha do modelo: salvar grava este número no cadastro e ele passa a calcular a previsão das próximas OPs.'
+      : exemploDeConsumo;
+
     // Custo Total de Insumos: inicia vazio (null) e soma os custos estimados dos insumos adicionados ao modelo
     const custoTotalEstimado = fichas.length > 0
       ? fichas.reduce((acc, item) => acc + parseFloat(item.custo_unitario_estimado || 0), 0)
@@ -430,11 +448,11 @@ function FichaTecnicaCamisetas() {
 
         <main className="ficha-camisetas-main">
 
-          {/* Cabeçalho da Tela: "4. Tela de Ficha Técnica Digital" (Sem "Engenharia do Produto") */}
+          {/* Cabeçalho da Tela: "Ficha técnica digital" (Sem "Engenharia do Produto") */}
           <header className="ficha-header">
             <h1>
               <FileText size={28} color="#2563eb" aria-hidden="true" />
-              4. Tela de Ficha Técnica Digital
+              Ficha técnica digital
             </h1>
             <p>
               Defina o padrão de consumo para cada modelo de camiseta cadastrado:
@@ -679,6 +697,15 @@ function FichaTecnicaCamisetas() {
                             </td>
                             <td>
                               {formatarConsumoUnitarioAmigavel(f)}
+                              {/* Malha: o número é o do cadastro do modelo. Antes esta
+                                  coluna mostrava um valor próprio, editável e ignorado
+                                  pelo cálculo — na base real a ficha dizia 0,180 enquanto
+                                  o sistema planejava com 0,200. */}
+                              {f.definido_no_modelo && (
+                                <small className="consumo-vem-do-modelo">
+                                  Vem do cadastro do modelo — é este o número que calcula a previsão das OPs.
+                                </small>
+                              )}
                             </td>
                             <td>
                               <strong style={{ color: '#047857' }}>{formatarMoeda(f.custo_unitario_estimado)}</strong>
@@ -975,8 +1002,8 @@ function FichaTecnicaCamisetas() {
                         required
                       />
                     </div>
-                    <span className="form-help-hint">
-                      {formItemFicha.unidade_medida === 'kg' ? 'Ex: 0.030 kg para gola' : 'Ex: 1 para tag ou etiqueta'}
+                    <span className={`form-help-hint${itemEDeMalha ? ' hint-define-modelo' : ''}`}>
+                      {dicaDoConsumo}
                     </span>
                   </div>
 

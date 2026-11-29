@@ -7,6 +7,11 @@ from app.models.camisetas import CamisetaInsumo, get_utc_now
 from app.schemas.camisetas import CamisetaInsumoResponse, CamisetaInsumoUpdate
 from app.services.camisetas.cores import validar_cor_opcional
 
+# Categoria do insumo de malha. Definida num lugar só: é ela — e não o nome que o usuário
+# digitou no tipo — que decide o tratamento da malha em todo o sistema (baixa no enfesto,
+# ficha técnica, sugestão de compra, rendimento).
+CATEGORIA_ROLO_TECIDO = "ROLO_TECIDO"
+
 
 def montar_resposta_insumo(insumo: CamisetaInsumo) -> CamisetaInsumoResponse:
     cor = insumo.cor_camiseta
