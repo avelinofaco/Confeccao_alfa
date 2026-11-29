@@ -134,9 +134,10 @@ def preencher_instantaneos_historicos(db: Session = Depends(get_db)):
 
     remessas_atualizadas = 0
     for rem in db.query(CamisetaCosturaFaccao).filter(CamisetaCosturaFaccao.custo_aviamentos_total.is_(None)).all():
-        if rem.op is not None:
+        if rem.op is not None and rem.op.modelo is not None:
             margem = rem.margem_seguranca_aviamentos_percentual or Decimal("0")
-            necessidades = calcular_necessidades(db, rem.op.id_modelo, rem.quantidade_enviada, margem)
+            itens_ficha = rem.op.modelo.fichas_tecnicas or []
+            necessidades = calcular_necessidades(itens_ficha, rem.quantidade_enviada, margem)
             rem.custo_aviamentos_total = custo_das_necessidades(necessidades)
             remessas_atualizadas += 1
 
