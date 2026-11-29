@@ -14,7 +14,13 @@ from app.models.camisetas import (
 )
 from app.models.camisetas_cadastros import CamisetaCliente, CamisetaCor, CamisetaGrade, CamisetaGradeTamanho
 from app.models.camisetas_estampas import CamisetaEstampa
-from app.models.camisetas_sku import CamisetaPedidoItem, CamisetaPedidoItemQtd, CamisetaVariacao
+from app.models.camisetas_sku import (
+    CamisetaOpCor,
+    CamisetaOpCorte,
+    CamisetaPedidoItem,
+    CamisetaPedidoItemQtd,
+    CamisetaVariacao,
+)
 from app.services.camisetas.grades import obter_grade_padrao
 from app.services.documentos import normalizar_nome
 
@@ -134,6 +140,34 @@ def criar_op_aberta(db, modelo, codigo="OP-T-A", peso="20.000", tecido=None, ped
         peso_malha_enviado_kg=Decimal(peso),
         status_op="Enfestado na Mesa",
     ))
+
+
+def criar_linha_de_enfesto(db, op, cor, insumo, peso, pecas, rotulo="P"):
+    """Uma linha de enfesto: a cor com o seu rolo e peso, mais as peças cortadas dela.
+
+    É a granularidade em que o rendimento é medível de verdade — `op.id_insumo_tecido`
+    guarda só o primeiro rolo do enfesto.
+    """
+    modelo = db.get(CamisetaModelo, op.id_modelo)
+    id_tamanho = tamanho(modelo, rotulo).id_tamanho
+    # O SKU é único por (modelo, cor, tamanho): a mesma cor em duas OPs reaproveita a
+    # variação em vez de violar a restrição.
+    variacao = (
+        db.query(CamisetaVariacao)
+        .filter_by(id_modelo=modelo.id_modelo, id_cor=cor.id_cor, id_tamanho=id_tamanho)
+        .first()
+    )
+    if variacao is None:
+        variacao = CamisetaVariacao(
+            id_modelo=modelo.id_modelo, id_cor=cor.id_cor, id_tamanho=id_tamanho, saldo=0,
+        )
+        db.add(variacao)
+        db.flush()
+    db.add(CamisetaOpCor(id_op=op.id_op, id_cor=cor.id_cor, id_insumo_tecido=insumo.id_insumo, peso_kg=Decimal(peso)))
+    db.add(CamisetaOpCorte(id_op=op.id_op, id_variacao=variacao.id_variacao, quantidade=pecas))
+    db.commit()
+    db.refresh(op)
+    return op
 
 
 def criar_remessa(db, op, quantidade=50, status="Em Costura Externa"):

@@ -16,7 +16,10 @@ import api from '../services/api';
 import Sidebar from '../components/Sidebar';
 import { FormEnvioFaccao } from '../components/producao/FormEnvioFaccao';
 import { ModalRetornoFaccao } from '../components/producao/ModalRetornoFaccao';
-import { formatarPecas } from '../utils/numeros';
+import { PainelBloqueios } from '../components/producao/PainelBloqueios';
+import { PainelFaccoes } from '../components/cadastros/PainelFaccoes';
+import { formatarMoeda, formatarPecas } from '../utils/numeros';
+import { descreverPrazo, etiquetaDoPrazo } from '../utils/costura';
 import './CosturaFaccoesCamisetas.css';
 
 // Agrupa os SKUs da remessa por cor para exibição limpa
@@ -44,6 +47,7 @@ function CosturaFaccoesCamisetas() {
   const [remessas, setRemessas] = useState([]);
   const [modelos, setModelos] = useState([]);
   const [cores, setCores] = useState([]);
+  const [faccoes, setFaccoes] = useState([]);
   const [loading, setLoading] = useState(false);
   const [menuMobileAberto, setMenuMobileAberto] = useState(false);
 
@@ -54,12 +58,14 @@ function CosturaFaccoesCamisetas() {
     setLoading(true);
     const { dados, houveFalha } = await buscarEmParalelo([
       '/camisetas/ordens/', '/camisetas/costura/', '/camisetas/modelos/', '/camisetas/cores/',
+      '/camisetas/faccoes/',
     ]);
-    const [listaOps, listaRemessas, listaModelos, listaCores] = dados;
+    const [listaOps, listaRemessas, listaModelos, listaCores, listaFaccoes] = dados;
     setOpsCortadas(listaOps.filter((op) => (op.saldo_disponivel_envio || 0) > 0));
     setRemessas(listaRemessas);
     setModelos(listaModelos);
     setCores(listaCores);
+    setFaccoes(listaFaccoes);
     if (houveFalha) {
       toast.erro('Não foi possível carregar todas as OPs e remessas. Verifique a conexão e recarregue a página.');
     }
@@ -125,7 +131,7 @@ function CosturaFaccoesCamisetas() {
         <header className="costura-header">
           <h1>
             <Scissors size={28} color="#2563eb" />
-            7. Tela de Costura e Terceirização (Facções)
+            Costura e terceirização
           </h1>
           <p>
             Controle o fluxo de envio das peças cortadas para oficinas externas (facções) e o retorno das camisetas prontas,
@@ -168,7 +174,7 @@ function CosturaFaccoesCamisetas() {
             </span>
           </div>
 
-          <FormEnvioFaccao ops={opsCortadas} onEnviado={carregarDados} />
+          <FormEnvioFaccao ops={opsCortadas} faccoes={faccoes} onEnviado={carregarDados} />
         </div>
 
         {/* PASSO 2: CONTROLE DE RETORNO E PRODUTOS PRONTOS */}
@@ -182,6 +188,7 @@ function CosturaFaccoesCamisetas() {
                   <th>OP</th>
                   <th>Modelo</th>
                   <th>Facção Parceira</th>
+                  <th>Prazo</th>
                   <th className="th-num">Enviado</th>
                   <th className="th-num">Retornado</th>
                   <th className="th-num">Perdas / Avarias</th>
@@ -193,7 +200,7 @@ function CosturaFaccoesCamisetas() {
               <tbody>
                 {remessas.length === 0 ? (
                   <tr>
-                    <td colSpan="9" style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>
+                    <td colSpan="10" style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>
                       {loading ? 'Carregando…' : 'Nenhuma remessa externa enviada até o momento.'}
                     </td>
                   </tr>
@@ -235,6 +242,24 @@ function CosturaFaccoesCamisetas() {
                             <Building2 size={14} color="#64748b" />
                             {rem.nome_faccao}
                           </span>
+                          {/* Custo da costura e dos aviamentos: é o que entra no CMV do mês.
+                              Sem valor por peça, a despesa de facção não é gerada. */}
+                          <small className="remessa-prazo-detalhe">
+                            {rem.custo_faccao_total != null
+                              ? `Costura ${formatarMoeda(rem.custo_faccao_total)}`
+                              : 'Sem valor por peça'}
+                            {rem.custo_aviamentos_total != null
+                              ? ` · aviamentos ${formatarMoeda(rem.custo_aviamentos_total)}`
+                              : ''}
+                          </small>
+                        </td>
+                        <td>
+                          {/* Dias fora e atraso contra o prazo prometido. "Sem prazo" é um
+                              estado próprio: não dizer prazo não é estar no prazo. */}
+                          <span className={`etiqueta-prazo ${etiquetaDoPrazo(rem).estado}`}>
+                            {etiquetaDoPrazo(rem).texto}
+                          </span>
+                          <small className="remessa-prazo-detalhe">{descreverPrazo(rem)}</small>
                         </td>
                         <td className="td-num"><strong>{rem.quantidade_enviada} un.</strong></td>
                         <td className="td-num">
@@ -299,6 +324,16 @@ function CosturaFaccoesCamisetas() {
               </tbody>
             </table>
           </div>
+        </div>
+
+        {/* PASSO 3: CADASTRO DAS OFICINAS, COM O QUE CADA UMA PRODUZIU */}
+        <div className="tabela-remessas-card">
+          <PainelFaccoes onAlterado={carregarDados} />
+        </div>
+
+        {/* REGISTRO DE FALTA DE MATERIAL (os dois eventos, separados) */}
+        <div className="tabela-remessas-card">
+          <PainelBloqueios />
         </div>
 
         {remessaSelecionada && (

@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.config import FUSO_HORARIO
 from app.core.erros import ErroNegocio
 from app.models.camisetas import CamisetaInsumo, get_utc_now
+from app.services.camisetas.insumos import CATEGORIA_ROLO_TECIDO
 
 DUAS_CASAS = Decimal("0.01")
 ZERO = Decimal("0")
@@ -49,7 +50,6 @@ def calcular_custo_medio(saldo_anterior: Decimal, custo_anterior: Decimal,
 
 
 TRES_CASAS = Decimal("0.001")
-TIPO_TECIDO_PRINCIPAL = "Tecido Principal"
 AVISO_SEM_AVIAMENTOS = (
     "A ficha técnica deste modelo não tem aviamentos ligados ao estoque; nenhum aviamento foi baixado."
 )
@@ -82,13 +82,17 @@ class FaltaAviamento:
 def calcular_necessidades(itens_ficha, quantidade_pecas: int, margem_percentual: Decimal) -> list[NecessidadeAviamento]:
     """Consumo de cada aviamento ligado ao estoque para o lote, já com a margem de segurança.
 
-    Itens que apontam para o mesmo insumo são somados; itens sem insumo são ignorados.
+    Itens que apontam para o mesmo insumo são somados. São ignorados os itens sem insumo e
+    os que apontam para rolo de malha: a malha já saiu do estoque no enfesto, pelo peso
+    real pesado na mesa, e baixá-la outra vez aqui drenaria o saldo sem contrapartida
+    física. Filtrar pela categoria, e não pelo nome do tipo, é o que torna a regra à prova
+    de como o usuário resolveu nomear o item na ficha.
     """
     multiplicador = Decimal("1") + Decimal(str(margem_percentual)) / Decimal("100")
     insumos = {}
     totais = {}
     for item in itens_ficha:
-        if item.insumo is None:
+        if item.insumo is None or item.insumo.categoria == CATEGORIA_ROLO_TECIDO:
             continue
         chave = item.insumo.id_insumo
         insumos[chave] = item.insumo
@@ -98,6 +102,20 @@ def calcular_necessidades(itens_ficha, quantidade_pecas: int, margem_percentual:
         NecessidadeAviamento(insumo=insumos[chave], quantidade=total.quantize(TRES_CASAS, rounding=ROUND_HALF_UP))
         for chave, total in totais.items()
     ]
+
+
+def custo_das_necessidades(necessidades: list[NecessidadeAviamento]) -> Decimal:
+    """Quanto custa, pelo custo médio de hoje, o aviamento que está sendo baixado.
+
+    Calculado no momento da baixa porque é ali que o preço vale: o custo médio do insumo
+    muda a cada nota de compra, e sem este instantâneo o custo de uma remessa antiga
+    mudaria sozinho. É a parcela de aviamento do CMV (ver services/camisetas/regimes.py).
+    """
+    total = sum(
+        (n.quantidade * Decimal(str(n.insumo.preco_custo_medio or 0)) for n in necessidades),
+        ZERO,
+    )
+    return total.quantize(DUAS_CASAS, rounding=ROUND_HALF_UP)
 
 
 def listar_faltas(necessidades: list[NecessidadeAviamento]) -> list[FaltaAviamento]:

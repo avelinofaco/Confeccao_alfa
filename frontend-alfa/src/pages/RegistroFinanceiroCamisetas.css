@@ -476,3 +476,103 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Os dois regimes do mês, lado a lado. Separados de propósito: um resultado só, montado de
+   peças dos dois (receita por entrega menos compras do mês), é o que fazia novembro parecer
+   prejuízo num mês vendido com margem. */
+.dre-regimes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.dre-regime {
+  padding: 1rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.dre-regime h3 {
+  margin: 0 0 0.75rem;
+  font-size: 0.92rem;
+  color: #1e293b;
+}
+
+.dre-regime dl {
+  margin: 0;
+}
+
+.dre-regime dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px dashed #eef2f7;
+}
+
+.dre-regime dt {
+  font-size: 0.82rem;
+  color: #475569;
+}
+
+.dre-regime dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.dre-regime-total {
+  border-bottom: none !important;
+  margin-top: 0.25rem;
+  padding-top: 0.5rem !important;
+  border-top: 2px solid #e2e8f0;
+}
+
+.dre-regime-total dt {
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.dre-regime-total dd {
+  font-size: 1.1rem;
+}
+
+.dre-regime > small {
+  display: block;
+  margin-top: 0.6rem;
+  font-size: 0.74rem;
+  color: #64748b;
+  line-height: 1.4;
+}
+
+.dre-regimes-nota {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 0.82rem;
+  color: #475569;
+}
+
+.dre-regimes-aviso {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0.6rem 0.8rem;
+  border-radius: 10px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+/* Total que o sistema recusa apurar: cinza, para não parecer resultado. */
+.dre-valor-cinza {
+  color: #64748b;
+  font-style: italic;
+}

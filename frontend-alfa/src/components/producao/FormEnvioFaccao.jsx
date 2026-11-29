@@ -6,9 +6,14 @@ import { useConfirm } from '../feedback/useConfirm';
 import { mensagemDeErro } from '../feedback/mensagemErro';
 import { chaveCelula, somarValores, valoresParaLista } from '../../utils/grade';
 import { formatarPecas, formatarPercentual, formatarQuantidade } from '../../utils/numeros';
+import { dataDeHoje } from '../../utils/datas';
 import { GradeQuantidades } from './GradeQuantidades';
 
 const MARGEM_PADRAO = '3.00';
+// Valor da opção que abre o campo de nome. Facção nova é cadastrada pelo próprio envio —
+// o que não vale é digitar o nome a cada remessa, que era como "Joao" e "João" viravam
+// duas oficinas e nenhuma soma fechava.
+const NOVA_FACCAO = 'nova';
 const descreverFalta = (falta) =>
   `${falta.descricao} (${falta.codigo}): precisa ${formatarQuantidade(falta.necessario, falta.unidade)}, tem ${formatarQuantidade(falta.disponivel, falta.unidade)}`;
 const disponiveisDa = (op) => Object.fromEntries(op.cortes.map((c) => [chaveCelula(c.id_cor, c.id_tamanho), c.disponivel]));
@@ -20,18 +25,25 @@ function totalDoEnvio(op, valores, totalLegado) {
 }
 
 /** Envio à facção: escolhe a OP e confere a grade cor × tamanho (OP antiga: só o total). */
-export function FormEnvioFaccao({ ops, onEnviado }) {
+export function FormEnvioFaccao({ ops, faccoes = [], onEnviado }) {
   const toast = useToast();
   const confirmar = useConfirm();
   const [idOp, setIdOp] = useState('');
+  const [idFaccao, setIdFaccao] = useState('');
   const [faccao, setFaccao] = useState('');
   const [margem, setMargem] = useState(MARGEM_PADRAO);
+  const [valorPorPeca, setValorPorPeca] = useState('');
+  const [dataEnvio, setDataEnvio] = useState('');
+  const [prazoRetorno, setPrazoRetorno] = useState('');
   const [observacoes, setObservacoes] = useState('');
   const [valores, setValores] = useState({});
   const [totalLegado, setTotalLegado] = useState('');
   const [salvando, setSalvando] = useState(false);
 
   const op = ops.find((o) => String(o.id_op) === idOp);
+  const cadastrandoFaccao = idFaccao === NOVA_FACCAO;
+  const faccaoEscolhida = faccoes.find((f) => String(f.id_faccao) === idFaccao);
+  const nomeDaFaccao = cadastrandoFaccao ? faccao.trim() : (faccaoEscolhida?.nome || '');
   const total = totalDoEnvio(op, valores, totalLegado);
   const maximos = op && !op.legada ? disponiveisDa(op) : {};
   const excede = Object.entries(maximos).some(([chave, maximo]) => (Number(valores[chave]) || 0) > maximo);
@@ -45,8 +57,13 @@ export function FormEnvioFaccao({ ops, onEnviado }) {
 
   const corpo = (confirmarSaldoInsuficiente) => ({
     id_op: op.id_op,
-    nome_faccao: faccao.trim(),
+    // Facção do cadastro pelo id; nova, pelo nome — o servidor cadastra e consolida nome
+    // equivalente no registro que já existe.
+    ...(cadastrandoFaccao ? { nome_faccao: faccao.trim() } : { id_faccao: Number(idFaccao) }),
     margem_seguranca_aviamentos_percentual: parseFloat(margem || MARGEM_PADRAO),
+    ...(parseFloat(valorPorPeca) > 0 ? { valor_por_peca: parseFloat(valorPorPeca) } : {}),
+    ...(dataEnvio ? { data_envio: dataEnvio } : {}),
+    ...(prazoRetorno ? { data_prevista_retorno: prazoRetorno } : {}),
     observacoes,
     confirmar_saldo_insuficiente: confirmarSaldoInsuficiente,
     ...(op.legada
@@ -74,7 +91,11 @@ export function FormEnvioFaccao({ ops, onEnviado }) {
 
   const limpar = () => {
     setIdOp('');
+    setIdFaccao('');
     setFaccao('');
+    setValorPorPeca('');
+    setDataEnvio('');
+    setPrazoRetorno('');
     setObservacoes('');
     setValores({});
     setTotalLegado('');
@@ -82,7 +103,7 @@ export function FormEnvioFaccao({ ops, onEnviado }) {
 
   const enviar = async (e) => {
     e.preventDefault();
-    if (!op || !faccao.trim()) { toast.aviso('Escolha a OP e informe a facção parceira.'); return; }
+    if (!op || !nomeDaFaccao) { toast.aviso('Escolha a OP e a facção parceira.'); return; }
     if (total <= 0) { toast.aviso('Informe quantas peças vão para a facção.'); return; }
     if (excede || (op.legada && total > op.saldo_disponivel_envio)) {
       toast.aviso('Há quantidades acima do que foi cortado e ainda não enviado.');
@@ -94,8 +115,8 @@ export function FormEnvioFaccao({ ops, onEnviado }) {
       if (!resposta) return;
       const avisos = resposta.data?.avisos || [];
       toast.sucesso(avisos.length > 0
-        ? `Lote de ${formatarPecas(total)} enviado para ${faccao.trim()}.`
-        : `Lote de ${formatarPecas(total)} enviado para ${faccao.trim()}. Aviamentos baixados com margem de ${formatarPercentual(margem || MARGEM_PADRAO, 2)}.`);
+        ? `Lote de ${formatarPecas(total)} enviado para ${nomeDaFaccao}.`
+        : `Lote de ${formatarPecas(total)} enviado para ${nomeDaFaccao}. Aviamentos baixados com margem de ${formatarPercentual(margem || MARGEM_PADRAO, 2)}.`);
       avisos.forEach((aviso) => toast.aviso(aviso));
       limpar();
       onEnviado();
@@ -120,11 +141,44 @@ export function FormEnvioFaccao({ ops, onEnviado }) {
         </div>
         <div className="form-group">
           <label htmlFor="envio-faccao">Facção parceira *</label>
-          <input id="envio-faccao" type="text" placeholder="Ex.: Facção Estrela" value={faccao} onChange={(e) => setFaccao(e.target.value)} />
+          <select id="envio-faccao" value={idFaccao} onChange={(e) => setIdFaccao(e.target.value)}>
+            <option value="">{faccoes.length === 0 ? 'Nenhuma facção cadastrada' : 'Selecione a facção…'}</option>
+            {faccoes.map((f) => <option key={f.id_faccao} value={f.id_faccao}>{f.nome}</option>)}
+            <option value={NOVA_FACCAO}>+ Nova facção…</option>
+          </select>
         </div>
+        {cadastrandoFaccao && (
+          <div className="form-group">
+            <label htmlFor="envio-faccao-nome">Nome da nova facção *</label>
+            <input id="envio-faccao-nome" type="text" placeholder="Ex.: Facção Estrela" value={faccao}
+              onChange={(e) => setFaccao(e.target.value)} />
+            <span className="form-help-hint">Fica cadastrada para as próximas remessas.</span>
+          </div>
+        )}
         <div className="form-group">
           <label htmlFor="envio-margem">Margem de aviamentos (%)</label>
           <input id="envio-margem" type="number" step="0.1" min="0" max="100" value={margem} onChange={(e) => setMargem(e.target.value)} />
+        </div>
+        <div className="form-group">
+          <label htmlFor="envio-valor-peca">Valor da costura por peça (R$)</label>
+          {/* Sem este valor o retorno avisa que a despesa de facção não foi gerada — e o
+              custo da mão de obra fica fora do resultado do mês, que era o defeito. */}
+          <input id="envio-valor-peca" type="number" step="0.01" min="0" placeholder="Ex.: 2.50"
+            value={valorPorPeca} onChange={(e) => setValorPorPeca(e.target.value)} />
+          <span className="form-help-hint">Gera a despesa de facção quando o lote voltar.</span>
+        </div>
+        <div className="form-group">
+          <label htmlFor="envio-data">Data do envio</label>
+          {/* Vazio = hoje. O campo existe porque lançamento no dia seguinte era registrado
+              com a data de hoje, e era isso que produzia remessa com prazo de segundos. */}
+          <input id="envio-data" type="date" max={dataDeHoje()} value={dataEnvio} onChange={(e) => setDataEnvio(e.target.value)} />
+          <span className="form-help-hint">Vazio = hoje.</span>
+        </div>
+        <div className="form-group">
+          <label htmlFor="envio-prazo">Retorno prometido</label>
+          <input id="envio-prazo" type="date" min={dataEnvio || dataDeHoje()} value={prazoRetorno}
+            onChange={(e) => setPrazoRetorno(e.target.value)} />
+          <span className="form-help-hint">É o que permite medir atraso.</span>
         </div>
         {op?.legada && (
           <div className="form-group">

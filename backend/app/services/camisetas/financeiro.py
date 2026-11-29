@@ -6,16 +6,14 @@ Gasto com materiais = notas fiscais (entradas de insumo) lançadas no mês.
 Despesas operacionais = despesas categorizadas do mês + outros custos avulsos do mês.
 Lucro = faturamento − gasto − despesas operacionais.
 """
-import re
 from dataclasses import dataclass, field
-from datetime import date, datetime, timezone
+from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Optional
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.core.config import FUSO_HORARIO
 from app.core.erros import ErroNegocio
 from app.models.camisetas import (
     CamisetaDespesa,
@@ -23,6 +21,18 @@ from app.models.camisetas import (
     CamisetaPedido,
     CamisetaRegistroFinanceiro,
 )
+from app.services.camisetas.meses import (  # noqa: F401 (MesAnoInvalido e validar_mes_ano são reexportados)
+    DUAS_CASAS,
+    NOMES_MESES,
+    ZERO,
+    MesAnoInvalido,
+    decimal_2 as _decimal,
+    hoje as _hoje,
+    limites_em_datas as _limites_em_datas,
+    limites_em_utc as _limites_em_utc,
+    validar_mes_ano,
+)
+from app.services.camisetas.regimes import CATEGORIA_FACCAO, resultado_por_regime
 from app.schemas.camisetas import (
     CamisetaDespesaCreate,
     CamisetaDespesaPagar,
@@ -32,15 +42,8 @@ from app.schemas.camisetas import (
     CamisetaPedidoPagamentoUpdate,
 )
 
-PADRAO_MES_ANO = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
-DUAS_CASAS = Decimal("0.01")
-ZERO = Decimal("0.00")
-NOMES_MESES = (
-    "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
-    "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
-)
 CATEGORIAS_DESPESA = (
-    "FACCAO",
+    CATEGORIA_FACCAO,
     "ESTAMPARIA",
     "ALUGUEL",
     "ENERGIA_AGUA",
@@ -50,10 +53,6 @@ CATEGORIAS_DESPESA = (
     "OUTROS",
 )
 STATUS_PAGAMENTO_VALIDOS = ("Pendente", "Pago")
-
-
-class MesAnoInvalido(ValueError):
-    """Mês fora do formato AAAA-MM."""
 
 
 @dataclass(frozen=True)
@@ -81,38 +80,6 @@ class ApuracaoMensal:
     @property
     def tem_dados_reais(self) -> bool:
         return self.qtd_pedidos_entregues > 0 or self.qtd_entradas > 0 or self.qtd_despesas > 0
-
-
-def validar_mes_ano(mes_ano: str) -> tuple[int, int]:
-    if not mes_ano or not PADRAO_MES_ANO.match(mes_ano):
-        raise MesAnoInvalido(f"Mês inválido: '{mes_ano}'. Use o formato AAAA-MM, ex.: 2026-10.")
-    ano, mes = mes_ano.split("-")
-    return int(ano), int(mes)
-
-
-def _primeiro_dia_do_mes_seguinte(ano: int, mes: int) -> tuple[int, int]:
-    return (ano + 1, 1) if mes == 12 else (ano, mes + 1)
-
-
-def _limites_em_datas(ano: int, mes: int) -> tuple[date, date]:
-    ano_fim, mes_fim = _primeiro_dia_do_mes_seguinte(ano, mes)
-    return date(ano, mes, 1), date(ano_fim, mes_fim, 1)
-
-
-def _limites_em_utc(ano: int, mes: int) -> tuple[datetime, datetime]:
-    """Início e fim do mês no fuso do negócio, convertidos para UTC (como as datas são gravadas)."""
-    ano_fim, mes_fim = _primeiro_dia_do_mes_seguinte(ano, mes)
-    inicio = datetime(ano, mes, 1, tzinfo=FUSO_HORARIO).astimezone(timezone.utc)
-    fim = datetime(ano_fim, mes_fim, 1, tzinfo=FUSO_HORARIO).astimezone(timezone.utc)
-    return inicio, fim
-
-
-def _decimal(valor) -> Decimal:
-    return Decimal(str(valor or 0)).quantize(DUAS_CASAS, rounding=ROUND_HALF_UP)
-
-
-def _hoje() -> date:
-    return datetime.now(FUSO_HORARIO).date()
 
 
 def apurar_mes(db: Session, mes_ano: str) -> ApuracaoMensal:
@@ -300,12 +267,26 @@ def apurar_dre_mensal(db: Session, mes_ano: str) -> CamisetaDreMensalResponse:
         if apuracao.faturamento > ZERO
         else ZERO
     )
+    regime = resultado_por_regime(db, mes_ano)
     return CamisetaDreMensalResponse(
         mes_ano=mes_ano,
         faturamento_entregas=apuracao.faturamento,
         receita_recebida=apuracao.receita_recebida,
         receita_a_receber=apuracao.receita_a_receber,
         gasto_materiais=apuracao.gasto_materiais,
+        caixa_entradas=regime.caixa_entradas,
+        caixa_saidas=regime.caixa_saidas,
+        caixa_resultado=regime.caixa_resultado,
+        competencia_receita=regime.competencia_receita,
+        competencia_cmv=regime.competencia_cmv,
+        competencia_despesas=regime.competencia_despesas,
+        competencia_resultado=regime.competencia_resultado,
+        cmv_malha=regime.cmv.malha,
+        cmv_aviamentos=regime.cmv.aviamentos,
+        cmv_faccao=regime.cmv.faccao,
+        cmv_completo=regime.cmv.completo,
+        ops_sem_instantaneo=regime.cmv.ops_sem_instantaneo,
+        remessas_sem_instantaneo=regime.cmv.remessas_sem_instantaneo,
         margem_bruta=margem_bruta,
         total_despesas_lancadas=apuracao.total_despesas_lancadas,
         despesas_pagas=apuracao.despesas_pagas,
