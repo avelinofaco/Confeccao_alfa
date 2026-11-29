@@ -9,3 +9,4 @@ bcrypt==4.0.1
 python-multipart>=0.0.6
 PyJWT>=2.8.0
 psycopg[binary]
+alembic>=1.13.0
