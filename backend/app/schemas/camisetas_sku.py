@@ -6,6 +6,13 @@ from typing import List, Optional
 
 from pydantic import BaseModel, Field
 
+# Peso máximo de uma linha de enfesto, em kg. É guarda contra erro de digitação: o campo
+# é `type="number"`, então "12.500" digitado no lugar de "12,5" entra como doze mil e
+# quinhentos e vai direto para o rendimento em peças/kg, que é o indicador principal.
+# A linha de enfesto mais pesada da operação real tem 80 kg de uma cor só — 500 kg é folga
+# de mais de seis vezes e ainda barra um dígito a mais.
+PESO_ENFESTO_MAXIMO_KG = Decimal("500")
+
 
 class TamanhoResponse(BaseModel):
     id_tamanho: int
@@ -90,7 +97,7 @@ class MovimentoResponse(BaseModel):
 class OpCorEntrada(BaseModel):
     id_cor: int
     id_insumo_tecido: int
-    peso_kg: Decimal = Field(..., gt=0)
+    peso_kg: Decimal = Field(..., gt=0, le=PESO_ENFESTO_MAXIMO_KG)
 
 
 class CorteEntrada(BaseModel):
@@ -109,6 +116,7 @@ class OpCorResponse(BaseModel):
     peso_kg: Decimal
     pecas_cortadas: int = 0
     rendimento: Optional[Decimal] = None
+    preco_kg_no_momento: Optional[Decimal] = None  # custo médio do rolo no dia do enfesto
 
 
 class OpCorteResponse(BaseModel):

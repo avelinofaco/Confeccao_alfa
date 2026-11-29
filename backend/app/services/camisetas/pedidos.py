@@ -56,6 +56,10 @@ def montar_resposta_pedido(pedido) -> CamisetaPedidoResponse:
         status_aprovacao_cliente=pedido.status_aprovacao_cliente or "Pendente",
         observacao_cliente=pedido.observacao_cliente,
         aprovado_pelo_cliente_em=pedido.aprovado_pelo_cliente_em,
+        # Sem estes dois, o schema aplicava o padrão "Pendente" e a tela de Pedidos
+        # contradizia o financeiro sobre quem já havia pago.
+        status_pagamento=pedido.status_pagamento or "Pendente",
+        data_pagamento=pedido.data_pagamento,
         criado_em=pedido.criado_em,
         itens=[resposta_do_item(item) for item in pedido.itens],
     )

@@ -3,7 +3,7 @@ import { Plus, Scale, Trash2 } from 'lucide-react';
 import api from '../../services/api';
 import { useToast } from '../feedback/useToast';
 import { mensagemDeErro } from '../feedback/mensagemErro';
-import { faltasDeMalha, problemasDoEnfesto } from '../../utils/producao';
+import { PESO_ENFESTO_MAXIMO_KG, faltasDeMalha, problemasDoEnfesto } from '../../utils/producao';
 import { formatarPecas, formatarPeso } from '../../utils/numeros';
 import '../cadastros/cadastros.css';
 import './producao.css';
@@ -146,7 +146,10 @@ export function FormNovaOp({ modelos, tecidos, cores, pedidos = [], onCriada }) 
             </div>
             <div className="cadastro-campo">
               <label htmlFor={`op-peso-${linha.chave}`}>Peso (kg)</label>
-              <input id={`op-peso-${linha.chave}`} type="number" step="0.001" min="0.001" placeholder="Ex.: 12.500"
+              {/* O placeholder dizia "Ex.: 12.500", que em pt-BR se lê como doze mil e
+                  quinhentos quilos — e o campo não tinha teto. */}
+              <input id={`op-peso-${linha.chave}`} type="number" step="0.001" min="0.001"
+                max={PESO_ENFESTO_MAXIMO_KG} placeholder="Ex.: 12.5 (doze quilos e meio)"
                 value={linha.peso_kg} onChange={(e) => alterarLinha(linha.chave, 'peso_kg', e.target.value)} />
             </div>
             <button type="button" className="cadastro-btn-icone" aria-label={`Remover cor ${indice + 1}`}

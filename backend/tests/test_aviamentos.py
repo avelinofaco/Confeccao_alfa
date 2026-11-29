@@ -6,10 +6,10 @@ from app.services.camisetas.estoque import AVISO_SEM_AVIAMENTOS, calcular_necess
 from tests.fabricas import criar_insumo, criar_item_ficha, criar_modelo, criar_op_cortada
 
 
-def insumo_falso(id_insumo, saldo):
+def insumo_falso(id_insumo, saldo, categoria="AVIAMENTO"):
     return SimpleNamespace(
         id_insumo=id_insumo, codigo=f"AV-{id_insumo}", tipo_malha_ou_aviamento=f"Aviamento {id_insumo}",
-        unidade_medida="unidades", saldo_atual=Decimal(saldo),
+        unidade_medida="unidades", saldo_atual=Decimal(saldo), categoria=categoria,
     )
 
 
