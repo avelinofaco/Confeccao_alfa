@@ -193,6 +193,26 @@
   color: #0f172a;
 }
 
+/* O card de rendimento tem três linhas de apoio — base medida, teórico com desvio e a
+   comparação entre tipos de malha. O subtexto é flex em linha por padrão, então aqui ele
+   passa a empilhar; sem isto as três frases disputam a mesma linha e o card estoura em
+   375 px de largura. */
+.card-tecido-lucro .card-destaque-subtexto {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  line-height: 1.35;
+}
+
+.card-tecido-lucro .rendimento-base {
+  font-variant-numeric: tabular-nums;
+}
+
+.card-tecido-lucro .rendimento-comparacao {
+  font-size: 0.78rem;
+  color: #78716c;
+}
+
 .tag-alerta-critico {
   color: #dc2626;
   font-weight: 700;
