@@ -20,6 +20,8 @@ export function ModalEditarInsumo({ insumo, cores, onSalvo, onFechar }) {
     id_cor: insumo.id_cor ?? '',
     unidade_medida: insumo.unidade_medida,
     estoque_minimo: String(insumo.estoque_minimo ?? 0),
+    saldo_atual: String(insumo.saldo_atual ?? 0),
+    preco_custo_medio: String(insumo.preco_custo_medio ?? 0),
     embalagem_compra: insumo.embalagem_compra != null ? String(insumo.embalagem_compra) : '',
   });
   const [erro, setErro] = useState('');
@@ -44,15 +46,23 @@ export function ModalEditarInsumo({ insumo, cores, onSalvo, onFechar }) {
     try {
       setSalvando(true);
       setErro('');
-      const { data } = await api.put(`/camisetas/insumos/${insumo.id_insumo}`, {
+      let atualizado = (await api.put(`/camisetas/insumos/${insumo.id_insumo}`, {
         ...dados,
         id_cor: dados.id_cor ? Number(dados.id_cor) : null,
         estoque_minimo: Number(dados.estoque_minimo || 0),
         // Vazio significa "sem embalagem fechada", e o backend aceita nulo.
         embalagem_compra: ehRolo || dados.embalagem_compra === '' ? null : Number(dados.embalagem_compra),
-      });
+      })).data;
+      const saldoNum = Number(dados.saldo_atual || 0);
+      const custoNum = Number(dados.preco_custo_medio || 0);
+      if (saldoNum !== Number(insumo.saldo_atual ?? 0) || custoNum !== Number(insumo.preco_custo_medio ?? 0)) {
+        atualizado = (await api.patch(`/camisetas/insumos/${insumo.id_insumo}/ajuste`, {
+          saldo_atual: saldoNum,
+          preco_custo_medio: custoNum,
+        })).data;
+      }
       toast.sucesso(`Insumo ${insumo.codigo} atualizado.`);
-      onSalvo(data);
+      onSalvo(atualizado);
     } catch (err) {
       setErro(mensagemDeErro(err, 'Não foi possível salvar o insumo.'));
     } finally {
@@ -96,6 +106,14 @@ export function ModalEditarInsumo({ insumo, cores, onSalvo, onFechar }) {
             <label htmlFor="insumo-minimo">Estoque mínimo</label>
             <input id="insumo-minimo" type="number" min="0" step="0.001" inputMode="decimal" value={dados.estoque_minimo} onChange={alterar('estoque_minimo')} />
           </div>
+          <div className="cadastro-campo">
+            <label htmlFor="insumo-saldo">Saldo atual</label>
+            <input id="insumo-saldo" type="number" min="0" step="0.001" inputMode="decimal" value={dados.saldo_atual} onChange={alterar('saldo_atual')} />
+          </div>
+          <div className="cadastro-campo">
+            <label htmlFor="insumo-custo">Custo médio (R$)</label>
+            <input id="insumo-custo" type="number" min="0" step="0.01" inputMode="decimal" value={dados.preco_custo_medio} onChange={alterar('preco_custo_medio')} />
+          </div>
           {!ehRolo && (
             <div className="cadastro-campo">
               <label htmlFor="insumo-embalagem">Embalagem do fornecedor</label>
@@ -116,7 +134,7 @@ export function ModalEditarInsumo({ insumo, cores, onSalvo, onFechar }) {
             </div>
           )}
         </div>
-        <p className="painel-cadastro-vazio">Saldo e custo médio mudam pelas notas fiscais (Lançamento / Entrada NF).</p>
+        <p className="painel-cadastro-vazio">Ajustes manuais aqui atualizam diretamente o saldo e o custo médio do insumo.</p>
         <footer className="cadastro-modal-rodape">
           <button type="button" className="cadastro-btn secundario" onClick={onFechar}>Cancelar</button>
           <button type="submit" className="cadastro-btn primario" disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar'}</button>

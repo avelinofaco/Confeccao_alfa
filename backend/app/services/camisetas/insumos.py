@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.core.erros import ErroNegocio
 from app.models.camisetas import CamisetaInsumo, get_utc_now
-from app.schemas.camisetas import CamisetaInsumoResponse, CamisetaInsumoUpdate
+from app.schemas.camisetas import CamisetaInsumoAjuste, CamisetaInsumoResponse, CamisetaInsumoUpdate
 from app.services.camisetas.cores import validar_cor_opcional
 
 # Categoria do insumo de malha. Definida num lugar só: é ela — e não o nome que o usuário
@@ -79,6 +79,21 @@ def atualizar_insumo(db: Session, id_insumo: int, dados: CamisetaInsumoUpdate) -
     insumo.estoque_minimo = dados.estoque_minimo
     # Campo ausente no corpo significa "sem embalagem fechada": o formulário sempre o envia.
     insumo.embalagem_compra = dados.embalagem_compra
+    insumo.atualizado_em = get_utc_now()
+    db.commit()
+    db.refresh(insumo)
+    return insumo
+
+
+def ajustar_saldo_custo_insumo(db: Session, id_insumo: int, dados: CamisetaInsumoAjuste) -> CamisetaInsumo:
+    """Ajusta manualmente saldo atual e/ou preço de custo médio do insumo."""
+    insumo = db.get(CamisetaInsumo, id_insumo)
+    if insumo is None:
+        raise ErroNegocio(404, "Insumo não encontrado.")
+    if dados.saldo_atual is not None:
+        insumo.saldo_atual = dados.saldo_atual
+    if dados.preco_custo_medio is not None:
+        insumo.preco_custo_medio = dados.preco_custo_medio
     insumo.atualizado_em = get_utc_now()
     db.commit()
     db.refresh(insumo)

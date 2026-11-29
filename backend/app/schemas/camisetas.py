@@ -94,13 +94,19 @@ class CamisetaInsumoResponse(CamisetaInsumoBase):
     model_config = ConfigDict(from_attributes=True)
 
 class CamisetaInsumoUpdate(BaseModel):
-    """Só dados cadastrais: saldo e custo médio mudam por nota fiscal (e ajuste de inventário)."""
+    """Só dados cadastrais: saldo e custo médio mudam por nota fiscal ou ajuste dedicado."""
     tipo_malha_ou_aviamento: str = Field(..., min_length=1, max_length=150)
     cor: Optional[str] = Field(None, max_length=80)
     id_cor: Optional[int] = None
     unidade_medida: str = Field(..., min_length=1, max_length=15)
     estoque_minimo: Decimal = Field(..., ge=0)
     embalagem_compra: Optional[Decimal] = Field(None, ge=0)
+
+
+class CamisetaInsumoAjuste(BaseModel):
+    """Ajuste manual de saldo e/ou custo médio."""
+    saldo_atual: Optional[Decimal] = Field(None, ge=0)
+    preco_custo_medio: Optional[Decimal] = Field(None, ge=0)
 
 # ----------------- ENTRADA DE INSUMOS (COMPRAS/NFs) -----------------
 class CamisetaEntradaInsumoCreate(BaseModel):
@@ -288,6 +294,11 @@ class CamisetaCosturaFaccaoRetornar(BaseModel):
     # Registrar retorno com intervalo implausível desde o envio (lote que "voltou" em
     # minutos). Sem isso o servidor responde 409 pedindo a data real.
     confirmar_retorno_imediato: bool = False
+
+
+class CamisetaCosturaValorPecaUpdate(BaseModel):
+    valor_por_peca: Decimal = Field(..., gt=0)
+
 
 class CamisetaCosturaFaccaoResponse(BaseModel):
     id_costura: int

@@ -340,6 +340,30 @@ def registrar_retorno(db: Session, id_costura: int, dados: CamisetaCosturaFaccao
     return remessa, avisos
 
 
+def atualizar_valor_peca(db: Session, id_costura: int, valor_por_peca: Decimal) -> CamisetaCosturaFaccao:
+    """Atualiza o valor por peça da remessa e cria ou ajusta a despesa FACCAO quando já retornada."""
+    remessa = db.get(CamisetaCosturaFaccao, id_costura)
+    if remessa is None:
+        raise ErroNegocio(404, "Remessa de costura não encontrada")
+    remessa.valor_por_peca = decimal_2(valor_por_peca)
+    if remessa.status == STATUS_REMESSA_RETORNADA and (remessa.quantidade_retornada or 0) > 0:
+        despesa = db.get(CamisetaDespesa, remessa.id_despesa) if remessa.id_despesa else None
+        if despesa is not None:
+            codigo_op = remessa.op.codigo_op if remessa.op else "OP"
+            despesa.valor = decimal_2(remessa.valor_por_peca * remessa.quantidade_retornada)
+            despesa.descricao = (
+                f"Costura da {codigo_op} na facção {remessa.nome_faccao}: "
+                f"{remessa.quantidade_retornada} peças × {remessa.valor_por_peca:.2f}"
+            )
+        else:
+            _gerar_despesa_da_faccao(
+                db, remessa, remessa.quantidade_retornada, remessa.data_retorno or remessa.data_envio
+            )
+    db.commit()
+    db.refresh(remessa)
+    return remessa
+
+
 def _resposta_dos_itens(remessa: CamisetaCosturaFaccao) -> list[RemessaItemResponse]:
     itens = sorted(remessa.itens, key=lambda i: (i.variacao.cor.nome.casefold(), i.variacao.tamanho.ordem))
     return [

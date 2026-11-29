@@ -32,11 +32,16 @@ from app.schemas.camisetas import (
     CamisetaRegistroFinanceiroCreate, CamisetaRegistroFinanceiroResponse, CamisetaApuracaoMensalResponse,
     CamisetaDashboardCompletoResponse, CamisetaCardDestaque, CamisetaItemFinanceiroMensal
 )
-from app.schemas.camisetas import CamisetaInsumoUpdate, CamisetaSugestaoCompraResponse
+from app.schemas.camisetas import CamisetaInsumoAjuste, CamisetaInsumoUpdate, CamisetaSugestaoCompraResponse
 from app.services.camisetas.cores import validar_cor_opcional
 from app.services.camisetas.estoque import calcular_custo_medio, momento_da_nota
 from app.services.camisetas.sugestao_compra import sugerir_compra
-from app.services.camisetas.insumos import atualizar_insumo, excluir_insumo, montar_resposta_insumo
+from app.services.camisetas.insumos import (
+    ajustar_saldo_custo_insumo,
+    atualizar_insumo,
+    excluir_insumo,
+    montar_resposta_insumo,
+)
 from app.core.erros import ErroNegocio
 
 router = APIRouter()
@@ -162,6 +167,12 @@ def registrar_entrada_estoque(entrada_in: CamisetaEntradaInsumoCreate, db: Sessi
 def editar_insumo(id_insumo: int, dados: CamisetaInsumoUpdate, db: Session = Depends(get_db)):
     """Edição cadastral: não altera saldo nem custo médio."""
     return montar_resposta_insumo(atualizar_insumo(db, id_insumo, dados))
+
+
+@router.patch("/insumos/{id_insumo}/ajuste", response_model=CamisetaInsumoResponse)
+def ajustar_insumo(id_insumo: int, dados: CamisetaInsumoAjuste, db: Session = Depends(get_db)):
+    """Ajuste manual de saldo atual e/ou preço de custo médio."""
+    return montar_resposta_insumo(ajustar_saldo_custo_insumo(db, id_insumo, dados))
 
 
 @router.delete("/insumos/{id_insumo}", status_code=status.HTTP_204_NO_CONTENT)

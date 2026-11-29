@@ -95,6 +95,27 @@ function CosturaFaccoesCamisetas() {
     }
   };
 
+  const handleEditarValorPeca = async (remessa) => {
+    const atual = remessa.valor_por_peca != null ? String(remessa.valor_por_peca) : '';
+    const informado = window.prompt(
+      `Informe o valor da costura por peça (R$) para ${remessa.codigo_op} (${remessa.nome_faccao}):`,
+      atual || '1.40'
+    );
+    if (informado === null) return;
+    const numero = Number(informado.replace(',', '.').trim());
+    if (!Number.isFinite(numero) || numero <= 0) {
+      toast.aviso('Informe um valor por peça maior que zero.');
+      return;
+    }
+    try {
+      await api.patch(`/camisetas/costura/${remessa.id_costura}/valor-peca`, { valor_por_peca: numero });
+      toast.sucesso(`Valor por peça atualizado para ${formatarMoeda(numero)}.`);
+      carregarDados();
+    } catch (e) {
+      toast.erro(mensagemDeErro(e, 'Não foi possível atualizar o valor por peça.'));
+    }
+  };
+
   // Indicadores
   const totalEnviado = remessas.reduce((acc, r) => acc + (r.quantidade_enviada || 0), 0);
   const totalRetornado = remessas.reduce((acc, r) => acc + (r.saldo_aprovado || 0), 0);
@@ -312,9 +333,19 @@ function CosturaFaccoesCamisetas() {
                               </button>
                             </div>
                           ) : (
-                            <span style={{ color: '#059669', fontSize: '0.8rem', fontWeight: 700, whiteSpace: 'nowrap' }}>
-                              Lançado em Produtos Prontos ✓
-                            </span>
+                            <div className="remessa-acoes-flex">
+                              <span style={{ color: '#059669', fontSize: '0.8rem', fontWeight: 700, whiteSpace: 'nowrap' }}>
+                                Lançado em Produtos Prontos ✓
+                              </span>
+                              <button
+                                type="button"
+                                className="btn-conferir-retorno"
+                                onClick={() => handleEditarValorPeca(rem)}
+                                title="Definir ou editar valor da costura por peça"
+                              >
+                                {rem.valor_por_peca != null ? 'Editar R$/peça' : 'Informar R$/peça'}
+                              </button>
+                            </div>
                           )}
                         </td>
                       </tr>

@@ -13,8 +13,10 @@ from app.schemas.camisetas import (
     CamisetaCosturaFaccaoEnviar,
     CamisetaCosturaFaccaoResponse,
     CamisetaCosturaFaccaoRetornar,
+    CamisetaCosturaValorPecaUpdate,
 )
 from app.services.camisetas.costura import (
+    atualizar_valor_peca,
     enviar_remessa,
     excluir_remessa,
     montar_resposta_remessa,
@@ -51,6 +53,17 @@ def registrar_retorno_faccao(
     """Registra o retorno por cor e tamanho, apura perdas e lança as peças no estoque de Produtos Prontos."""
     remessa, avisos = registrar_retorno(db, id_costura, retorno_in, login=usuario.login)
     return montar_resposta_remessa(remessa, avisos)
+
+
+@router.patch("/costura/{id_costura}/valor-peca", response_model=CamisetaCosturaFaccaoResponse)
+def editar_valor_peca_remessa(
+    id_costura: int,
+    dados: CamisetaCosturaValorPecaUpdate,
+    db: Session = Depends(get_db),
+):
+    """Define ou corrige o valor por peça da costura e gera/ajusta a despesa FACCAO quando retornada."""
+    remessa = atualizar_valor_peca(db, id_costura, dados.valor_por_peca)
+    return montar_resposta_remessa(remessa)
 
 
 @router.delete("/costura/{id_costura}", status_code=status.HTTP_204_NO_CONTENT)
